@@ -1,0 +1,17 @@
+name: Feature request
+description: An option, a recipe or an integration you'd like to see.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the use case before the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help?
+      description: An API sketch is welcome.
+      render: ts

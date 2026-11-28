@@ -1,0 +1,63 @@
+{
+  "name": "neon-auto-suspend",
+  "version": "0.1.0",
+  "description": "Your Neon database is eepy 😴 Suspend the compute the moment your last query finishes, not five minutes later.",
+  "keywords": [
+    "neon",
+    "postgres",
+    "postgresql",
+    "serverless",
+    "scale-to-zero",
+    "autosuspend",
+    "suspend",
+    "compute",
+    "database",
+    "edge",
+    "cost",
+    "eepy",
+    "sleepy"
+  ],
+  "license": "AGPL-3.0-only",
+  "author": "MiranDaniel (https://github.com/MiranDaniel)",
+  "homepage": "https://github.com/MiranDaniel/neon-auto-suspend#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MiranDaniel/neon-auto-suspend.git"
+  },
+  "bugs": {
+    "url": "https://github.com/MiranDaniel/neon-auto-suspend/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsc",
+    "check": "tsc -p tsconfig.check.json",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "prepublishOnly": "npm run check && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

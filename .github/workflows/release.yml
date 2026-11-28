@@ -1,0 +1,26 @@
+name: Release
+
+# Publishes to npm when a v* tag is pushed (see CONTRIBUTING.md).
+# Uses npm trusted publishing: on npmjs.com, add this repository and workflow
+# (release.yml) as a trusted publisher for the package. No NPM_TOKEN secret needed.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  id-token: write # npm provenance + trusted publishing
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@latest # trusted publishing needs npm ≥ 11.5.1
+      - run: npm ci
+      - run: npm publish

@@ -1,0 +1,39 @@
+name: Bug report
+description: Something doesn't suspend, suspends too early, or throws.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: The smallest code that shows the problem. Remove API keys and connection strings.
+      render: ts
+    validations:
+      required: true
+  - type: textarea
+    id: debug
+    attributes:
+      label: Debug output
+      description: Run with `debug: true` and paste the `[neon-auto-suspend]` lines.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: neon-auto-suspend version
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: Runtime and host
+      placeholder: Node 24 on Vercel / Cloudflare Workers / AWS Lambda / …
+    validations:
+      required: true

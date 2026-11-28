@@ -1,0 +1,326 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  autoSuspend,
+  eepy,
+  parseEndpointId,
+  NeonSuspendError,
+  type AutoSuspendOptions,
+  type SuspendInfo,
+} from "../src/index.ts";
+
+type Call = { url: string; init: RequestInit };
+type Responder = (call: Call, n: number) => Response | Promise<Response>;
+
+const ok: Responder = () => new Response("{}", { status: 200 });
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Never touches the real API or the real environment. */
+function setup(overrides: Partial<AutoSuspendOptions> = {}, respond: Responder = ok) {
+  const calls: Call[] = [];
+  const fetch = (async (url: string, init: RequestInit) => {
+    const call = { url, init };
+    calls.push(call);
+    return respond(call, calls.length);
+  }) as unknown as typeof globalThis.fetch;
+  const db = autoSuspend({
+    apiKey: "key",
+    projectId: "proj",
+    endpointId: "ep-x",
+    env: {},
+    fetch,
+    retry: { minDelayMs: 1, maxDelayMs: 5 },
+    ...overrides,
+  });
+  return { db, calls };
+}
+
+describe("scheduling", () => {
+  test("suspends once after a call, with the right request", async () => {
+    const { db, calls } = setup();
+    assert.equal(await db.wrap(() => 42), 42);
+    await db.settled();
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, "https://console.neon.tech/api/v2/projects/proj/endpoints/ep-x/suspend");
+    assert.equal(calls[0].init.method, "POST");
+    assert.deepEqual(calls[0].init.headers, { Authorization: "Bearer key", Accept: "application/json" });
+    assert.ok(calls[0].init.signal instanceof AbortSignal);
+  });
+
+  test("concurrent calls suspend once, after the last one ends", async () => {
+    const { db, calls } = setup();
+    const a = db.wrap(() => sleep(10));
+    const b = db.wrap(() => sleep(40));
+    await a;
+    await sleep(5);
+    assert.equal(calls.length, 0, "must not suspend while b is still running");
+    assert.equal(db.inFlight, 1);
+    await b;
+    await db.settled();
+    assert.equal(calls.length, 1);
+    assert.equal(db.inFlight, 0);
+  });
+
+  test("back-to-back awaited calls coalesce into one suspend", async () => {
+    const { db, calls } = setup();
+    await db.wrap(() => 1);
+    await db.wrap(() => 2);
+    await db.settled();
+    assert.equal(calls.length, 1);
+  });
+
+  test("delayMs postpones the suspend", async () => {
+    const { db, calls } = setup({ delayMs: 50 });
+    await db.wrap(() => 1);
+    await sleep(10);
+    assert.equal(calls.length, 0);
+    await db.settled();
+    assert.equal(calls.length, 1);
+  });
+
+  test("a call that starts during an in-flight suspend waits for it", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const order: string[] = [];
+    const { db } = setup({}, async () => {
+      order.push("suspend:start");
+      await gate;
+      order.push("suspend:end");
+      return new Response("{}");
+    });
+    await db.wrap(() => order.push("first"));
+    await sleep(5); // let the timer fire and the suspend start
+    const second = db.wrap(() => order.push("second"));
+    await sleep(5);
+    release();
+    await second;
+    assert.deepEqual(order.slice(0, 4), ["first", "suspend:start", "suspend:end", "second"]);
+    await db.settled();
+  });
+
+  test("a throwing call still suspends and rethrows", async () => {
+    const { db, calls } = setup();
+    await assert.rejects(
+      db.wrap(() => {
+        throw new Error("boom");
+      }),
+      /boom/,
+    );
+    await db.settled();
+    assert.equal(calls.length, 1);
+  });
+
+  test("begin() returns an idempotent release", async () => {
+    const { db, calls } = setup();
+    const release = await db.begin();
+    assert.equal(db.inFlight, 1);
+    release();
+    release();
+    assert.equal(db.inFlight, 0);
+    await db.settled();
+    assert.equal(calls.length, 1);
+  });
+
+  test("cancel() drops a scheduled suspend and settles", async () => {
+    const { db, calls } = setup({ delayMs: 30 });
+    await db.wrap(() => 1);
+    assert.equal(db.cancel(), true);
+    assert.equal(db.cancel(), false);
+    await db.settled();
+    await sleep(40);
+    assert.equal(calls.length, 0);
+  });
+
+  test("wrapFn forwards arguments and results", async () => {
+    const { db, calls } = setup();
+    const add = db.wrapFn((a: number, b: number) => Promise.resolve(a + b));
+    assert.equal(await add(2, 3), 5);
+    await db.settled();
+    assert.equal(calls.length, 1);
+  });
+});
+
+describe("failures and retries", () => {
+  const status = (code: number, text = "") => () => new Response(text, { status: code });
+
+  test("retries a 423 and reports the attempts", async () => {
+    const infos: SuspendInfo[] = [];
+    const { db, calls } = setup({ onSuspend: (i) => infos.push(i) }, (_c, n) =>
+      n === 1 ? new Response("busy", { status: 423 }) : new Response("{}"),
+    );
+    await db.wrap(() => 1);
+    await db.settled();
+    assert.equal(calls.length, 2);
+    assert.equal(infos.length, 1);
+    assert.equal(infos[0].attempts, 2);
+    assert.equal(infos[0].endpointId, "ep-x");
+  });
+
+  test("does not retry a 401", async () => {
+    const errors: NeonSuspendError[] = [];
+    const { db, calls } = setup({ onError: (e) => errors.push(e) }, status(401, "bad key"));
+    assert.equal(await db.wrap(() => "ok"), "ok");
+    await db.settled();
+    assert.equal(calls.length, 1);
+    assert.equal(errors[0].status, 401);
+    assert.equal(errors[0].body, "bad key");
+    assert.equal(errors[0].retryable, false);
+  });
+
+  test("gives up after retry.attempts", async () => {
+    const errors: NeonSuspendError[] = [];
+    const { db, calls } = setup({ onError: (e) => errors.push(e) }, status(503));
+    await db.wrap(() => 1);
+    await db.settled();
+    assert.equal(calls.length, 3);
+    assert.equal(errors[0].attempts, 3);
+  });
+
+  test("retry: false tries once", async () => {
+    const { db, calls } = setup({ retry: false, onError: () => {} }, status(503));
+    await db.wrap(() => 1);
+    await db.settled();
+    assert.equal(calls.length, 1);
+  });
+
+  test("honors Retry-After, capped at maxDelayMs", async () => {
+    const started = Date.now();
+    const { db, calls } = setup({ retry: { minDelayMs: 1, maxDelayMs: 60 } }, (_c, n) =>
+      n === 1 ? new Response("", { status: 429, headers: { "Retry-After": "10" } }) : new Response("{}"),
+    );
+    await db.suspend();
+    assert.equal(calls.length, 2);
+    const elapsed = Date.now() - started;
+    assert.ok(elapsed >= 55 && elapsed < 1000, `waited ${elapsed} ms`);
+  });
+
+  test("times out a hanging request", async () => {
+    const { db } = setup({ timeoutMs: 20, retry: false }, ({ init }) => {
+      return new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason)));
+    });
+    const error = await db.suspend().then(
+      () => assert.fail("should reject"),
+      (e: unknown) => e,
+    );
+    assert.ok(error instanceof NeonSuspendError);
+    assert.equal(error.status, undefined);
+    assert.equal(error.retryable, true);
+  });
+
+  test("suspend() rejects with NeonSuspendError", async () => {
+    const { db } = setup({ retry: false }, status(500, "oops"));
+    await assert.rejects(db.suspend(), (e: unknown) => e instanceof NeonSuspendError && /500.*oops/.test(e.message));
+  });
+
+  test("a throwing callback does not break tracking", async () => {
+    const original = console.error;
+    console.error = () => {};
+    try {
+      const { db, calls } = setup({
+        onSuspend: () => {
+          throw new Error("callback bug");
+        },
+      });
+      await db.wrap(() => 1);
+      await db.settled();
+      await db.wrap(() => 2);
+      await db.settled();
+      assert.equal(calls.length, 2);
+    } finally {
+      console.error = original;
+    }
+  });
+});
+
+test("eepy is autoSuspend", () => {
+  assert.equal(eepy, autoSuspend);
+});
+
+describe("configuration", () => {
+  const url = "postgresql://user:pw@ep-cool-darkness-123456-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require";
+
+  test("parseEndpointId handles direct, pooled and foreign hosts", () => {
+    assert.equal(parseEndpointId(url), "ep-cool-darkness-123456");
+    assert.equal(parseEndpointId(url.replace("-pooler", "")), "ep-cool-darkness-123456");
+    assert.equal(parseEndpointId("postgres://u:p@ep-a-1.c-2.eu-central-1.aws.neon.tech/db"), "ep-a-1");
+    assert.equal(parseEndpointId("postgres://u:p@localhost:5432/db"), undefined);
+    assert.equal(parseEndpointId("not a url"), undefined);
+  });
+
+  test("reads everything from env, including DATABASE_URL", async () => {
+    const { db, calls } = setup({
+      apiKey: undefined,
+      projectId: undefined,
+      endpointId: undefined,
+      env: { NEON_API_KEY: "envkey", NEON_PROJECT_ID: "envproj", DATABASE_URL: url },
+    });
+    await db.wrap(() => 1);
+    await db.settled();
+    assert.match(calls[0].url, /\/projects\/envproj\/endpoints\/ep-cool-darkness-123456\/suspend$/);
+    assert.deepEqual(calls[0].init.headers, { Authorization: "Bearer envkey", Accept: "application/json" });
+  });
+
+  test("explicit options beat env", async () => {
+    const { db, calls } = setup({
+      endpointId: undefined,
+      connectionString: url,
+      env: { NEON_ENDPOINT_ID: "ep-from-env" },
+    });
+    await db.wrap(() => 1);
+    await db.settled();
+    assert.match(calls[0].url, /ep-cool-darkness-123456/);
+  });
+
+  test("ignores non-string and empty env values", async () => {
+    const { db, calls } = setup({
+      apiKey: undefined,
+      projectId: undefined,
+      endpointId: undefined,
+      env: { NEON_API_KEY: "k", NEON_PROJECT_ID: "p", NEON_ENDPOINT_ID: "", DATABASE_URL: url, KV: { get() {} } },
+    });
+    await db.wrap(() => 1);
+    await db.settled();
+    assert.match(calls[0].url, /\/projects\/p\/endpoints\/ep-cool-darkness-123456\/suspend$/);
+  });
+
+  test("missing config throws a helpful TypeError", () => {
+    assert.throws(() => autoSuspend({ env: {} }), /missing apiKey.*NEON_API_KEY/);
+    assert.throws(() => autoSuspend({ env: { NEON_API_KEY: "k" } }), /missing projectId.*NEON_PROJECT_ID/);
+    assert.throws(
+      () => autoSuspend({ env: { NEON_API_KEY: "k", NEON_PROJECT_ID: "p" } }),
+      /missing endpointId/,
+    );
+    assert.throws(() => autoSuspend({ env: {}, connectionString: "postgres://localhost/db" }), /no Neon endpoint/);
+  });
+
+  test("rejects invalid numbers", () => {
+    assert.throws(() => setup({ delayMs: -1 }), /delayMs/);
+    assert.throws(() => setup({ timeoutMs: 0 }), /timeoutMs/);
+    assert.throws(() => setup({ retry: { attempts: 0 } }), /retry.attempts/);
+  });
+
+  test("enabled: false needs no config and never calls the API", async () => {
+    let fetched = false;
+    const db = autoSuspend({
+      enabled: false,
+      env: {},
+      fetch: (async () => {
+        fetched = true;
+        return new Response("{}");
+      }) as unknown as typeof fetch,
+    });
+    assert.equal(await db.wrap(() => "passthrough"), "passthrough");
+    await db.suspend();
+    await db.settled();
+    assert.equal(fetched, false);
+  });
+
+  test("debug receives lifecycle messages", async () => {
+    const lines: string[] = [];
+    const { db } = setup({ debug: (m) => lines.push(m) });
+    await db.wrap(() => 1);
+    await db.settled();
+    assert.ok(lines.some((l) => l.includes("watching ep-x")));
+    assert.ok(lines.some((l) => l.includes("ep-x is asleep")));
+  });
+});
