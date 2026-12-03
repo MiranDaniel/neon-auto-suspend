@@ -160,12 +160,13 @@ it's busy, such as a Neon Function cron that records its runs in a table:
 import { neon } from "@neondatabase/serverless";
 import { autoSuspend } from "neon-auto-suspend";
 
-const sql = neon(process.env.DATABASE_URL!);
+// A plain, untracked client for the check.
+const untracked = neon(process.env.DATABASE_URL!);
 
 const db = autoSuspend({
   delayMs: 2_000,
   shouldSuspend: async () => {
-    const [{ busy }] = await sql`
+    const [{ busy }] = await untracked`
       SELECT exists(SELECT 1 FROM cron_runs WHERE finished_at IS NULL) AS busy`;
     return !busy;
   },
@@ -175,8 +176,9 @@ const db = autoSuspend({
 - **Calls that start while it runs wait for it**, the same way they wait for a suspend on
   the wire, so keep it fast. If one starts anyway, this suspend is skipped and the next is
   scheduled when that call ends.
-- **Don't call `wrap()` or `begin()` inside it.** They wait for the hook, so the hook would
-  never finish. Query the database directly, as above.
+- **Use an untracked client inside it.** A tracked client, `wrap()` or `begin()` waits
+  for the hook itself, so the hook would never finish and every later query would wait
+  forever.
 - **If it throws or rejects**, the suspend is skipped and `onError` receives a
   `NeonSuspendError` with `attempts: 0` and what was thrown as `cause`.
 - **Manual `suspend()` calls don't ask it.**

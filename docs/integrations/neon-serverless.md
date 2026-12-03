@@ -71,10 +71,12 @@ On hosts that freeze a function once it has responded, keep it alive until the s
 is sent, for example with `waitUntil(db.settled())`. See
 [serverless platforms](../guides/serverless-platforms.md).
 
-## WebSocket `Pool` and `Client`
+## WebSocket `Pool`
 
-The driver's `Pool` and `Client` have the node-postgres API. Track them with
-`trackPool()` from `neon-auto-suspend/pg`; see [node-postgres](node-postgres.md).
+The driver's `Pool` has the node-postgres API. Track it with `trackPool()` from
+`neon-auto-suspend/pg`; see [node-postgres](node-postgres.md). For a standalone
+`Client`, wrap its work in `db.wrap()`, or call `db.begin()` before `client.connect()` and
+the returned `release` after `client.end()`.
 
 ## Drizzle
 

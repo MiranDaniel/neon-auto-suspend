@@ -35,18 +35,25 @@ cron, a nightly import, a worker that records its runs.
 before each suspend and skip it while the other client is working:
 
 ```ts
+import { neon } from "@neondatabase/serverless";
+import { autoSuspend } from "neon-auto-suspend";
+
+// A plain, untracked client for the check.
+const untracked = neon(process.env.DATABASE_URL!);
+
 const db = autoSuspend({
   delayMs: 2_000,
   shouldSuspend: async () => {
-    const [{ busy }] = await sql`
+    const [{ busy }] = await untracked`
       SELECT exists(SELECT 1 FROM cron_runs WHERE finished_at IS NULL) AS busy`;
     return !busy;
   },
 });
 ```
 
-Here `sql` is an untracked client. Don't call `wrap()` or `begin()` inside the hook: they
-wait for the hook, so it would never finish.
+The check must use an untracked client. A tracked client, `wrap()` or `begin()` inside
+the hook waits for the hook itself, so the hook never finishes and every later query
+waits forever.
 
 This narrows the window but doesn't close it. If the other client starts between the
 hook's answer and the suspend, its connection can still drop, so it should retry its

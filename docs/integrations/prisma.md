@@ -46,10 +46,11 @@ Use the extended client everywhere. Operations on the plain `PrismaClient` aren'
 
 ## Interactive transactions
 
-Each operation counts on its own, so between two statements of an interactive
-transaction nothing is running. If the compute were suspended in that gap, the
-transaction would fail. Wrap interactive transactions in `db.wrap()` so the whole
-transaction counts as one call:
+**Always wrap interactive transactions in `db.wrap()`.** The extension tracks Prisma
+operations, but a transaction's `BEGIN` and `COMMIT`, and the gaps between its
+statements, are not operations. Unwrapped, a suspend can be sent while the transaction
+is starting or between its statements, and the transaction then fails, even when its
+statements run back to back. Wrapped, the whole transaction counts as one call:
 
 ```ts
 await db.wrap(() =>

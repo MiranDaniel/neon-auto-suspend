@@ -151,6 +151,18 @@ test("submittables such as cursors pass through untracked", () => {
   assert.equal(db.inFlight, 0);
 });
 
+test("a standalone client's connect() is tracked only while it connects", async () => {
+  // Neon's Client.connect() resolves undefined; pg's Client.connect() resolves a client with no release().
+  for (const resolved of [undefined, { query() {} }]) {
+    const { db, calls } = setup();
+    const client = trackPool({ query: async () => ({ rows: [] }), connect: async () => resolved }, db);
+    assert.equal(await client.connect(), resolved);
+    assert.equal(db.inFlight, 0);
+    await db.settled();
+    assert.equal(calls.length, 1);
+  }
+});
+
 test("the same pool object is returned, so instanceof still works", () => {
   const { db } = setup();
   const pool = new FakePool(() => db.inFlight);

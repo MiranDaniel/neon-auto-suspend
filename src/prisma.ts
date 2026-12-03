@@ -19,8 +19,8 @@ export interface AutoSuspendPrismaExtension {
  * Returns a Prisma Client extension that runs every operation inside `db.wrap()`.
  * Needs no import from `@prisma/client`, so it works with any driver adapter.
  *
- * Each operation counts on its own. Wrap an interactive transaction in `db.wrap()` so the
- * gaps between its statements can't be suspended:
+ * Each operation counts on its own. A transaction's `BEGIN`, `COMMIT` and the gaps between
+ * its statements are not operations, so always wrap interactive transactions:
  * `db.wrap(() => prisma.$transaction(async (tx) => { … }))`.
  *
  * @example

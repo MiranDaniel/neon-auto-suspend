@@ -54,20 +54,23 @@ export function trackPool<T extends PoolLike>(pool: T, db: AutoSuspend): T {
     if (typeof args[0] === "function") return connect.apply(pool, args);
     return (async () => {
       const end = await db.begin();
-      let client: { release?: (...args: unknown[]) => unknown };
+      let client: { release?: (...args: unknown[]) => unknown } | undefined;
       try {
         client = await connect.apply(pool, args);
       } catch (error) {
         end();
         throw error;
       }
-      const release = client.release;
-      if (typeof release === "function") {
-        client.release = (...releaseArgs: unknown[]) => {
-          end();
-          return release.apply(client, releaseArgs);
-        };
+      const release = client?.release;
+      if (!client || typeof release !== "function") {
+        // A standalone Client, not a pool checkout: nothing to release later.
+        end();
+        return client;
       }
+      client.release = (...releaseArgs: unknown[]) => {
+        end();
+        return release.apply(client, releaseArgs);
+      };
       return client;
     })();
   };

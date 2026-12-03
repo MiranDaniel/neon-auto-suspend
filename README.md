@@ -76,7 +76,7 @@ and how to check that it works.
 | --- | --- | --- |
 | Neon serverless driver | `trackNeon(neon(url), db)` | [neon-serverless](docs/integrations/neon-serverless.md) |
 | Drizzle | `drizzle({ client: trackNeon(neon(url), db) })` | [drizzle](docs/integrations/drizzle.md) |
-| Prisma | `prisma.$extends(autoSuspendExtension(db))` | [prisma](docs/integrations/prisma.md) |
+| Prisma | `prisma.$extends(autoSuspendExtension(db))`; wrap interactive transactions in `db.wrap()` | [prisma](docs/integrations/prisma.md) |
 | node-postgres, Neon `Pool` | `trackPool(new pg.Pool(config), db)` | [node-postgres](docs/integrations/node-postgres.md) |
 | Anything else | `await db.wrap(() => client.query(...))` | [API](docs/reference/api.md#wrapfn) |
 
