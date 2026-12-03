@@ -1,61 +1,42 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-labelledby="title desc">
   <title id="title">neon-auto-suspend</title>
-  <desc id="desc">A glowing crescent moon with floating Zs next to the words neon-auto-suspend, drawn as a neon sign.</desc>
-  <defs>
-    <radialGradient id="wall" cx="40%" cy="45%" r="75%">
-      <stop offset="0" stop-color="#1d1236"/>
-      <stop offset="0.55" stop-color="#110c22"/>
-      <stop offset="1" stop-color="#07060e"/>
-    </radialGradient>
-    <pattern id="bricks" width="64" height="32" patternUnits="userSpaceOnUse">
-      <path d="M0 0.5H64M0 16.5H64M0.5 0V16M32.5 16V32" stroke="#ffffff" stroke-opacity="0.035" fill="none"/>
-    </pattern>
-    <filter id="glow-pink" x="-20%" y="-60%" width="140%" height="220%">
-      <feGaussianBlur stdDeviation="9" result="wide"/>
-      <feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="near"/>
-      <feMerge><feMergeNode in="wide"/><feMergeNode in="wide"/><feMergeNode in="near"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-    <filter id="glow-cyan" x="-60%" y="-60%" width="220%" height="220%">
-      <feGaussianBlur stdDeviation="10" result="wide"/>
-      <feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="near"/>
-      <feMerge><feMergeNode in="wide"/><feMergeNode in="wide"/><feMergeNode in="near"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-    <filter id="glow-soft" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="5" result="b"/>
-      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-  </defs>
+  <desc id="desc">A yellow crescent moon with floating Zs next to the words neon-auto-suspend, on a night-blue background.</desc>
 
-  <rect width="1200" height="320" rx="28" fill="url(#wall)"/>
-  <rect width="1200" height="320" rx="28" fill="url(#bricks)"/>
+  <rect width="1200" height="320" rx="28" fill="#1f2235"/>
 
-  <!-- moon: thick coloured tube with a bright core -->
-  <g fill="none" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M172.42 80.04 A80 80 0 1 0 244.74 188.52 A66 66 0 1 1 172.42 80.04 Z"
-          stroke="#00e5ff" stroke-width="9" filter="url(#glow-cyan)"/>
-    <path d="M172.42 80.04 A80 80 0 1 0 244.74 188.52 A66 66 0 1 1 172.42 80.04 Z"
-          stroke="#e9feff" stroke-width="2.5"/>
+  <!-- stars -->
+  <g fill="#ffffff">
+    <circle cx="64" cy="58" r="2" opacity="0.5"/>
+    <circle cx="118" cy="268" r="1.6" opacity="0.4"/>
+    <circle cx="300" cy="270" r="2" opacity="0.35"/>
+    <circle cx="420" cy="62" r="1.6" opacity="0.45"/>
+    <circle cx="610" cy="38" r="2" opacity="0.35"/>
+    <circle cx="860" cy="70" r="1.6" opacity="0.45"/>
+    <circle cx="1010" cy="40" r="2.2" opacity="0.5"/>
+    <circle cx="1140" cy="110" r="1.6" opacity="0.4"/>
+    <circle cx="1100" cy="278" r="2" opacity="0.35"/>
+    <circle cx="760" cy="286" r="1.6" opacity="0.3"/>
+    <path d="M1080 196 l3 9 l9 3 l-9 3 l-3 9 l-3 -9 l-9 -3 l9 -3 z" opacity="0.6"/>
+    <path d="M58 150 l2.4 7 l7 2.4 l-7 2.4 l-2.4 7 l-2.4 -7 l-7 -2.4 l7 -2.4 z" opacity="0.5"/>
   </g>
 
+  <!-- moon -->
+  <path d="M172.42 80.04 A80 80 0 1 0 244.74 188.52 A66 66 0 1 1 172.42 80.04 Z" fill="#ffd479"/>
+
   <!-- Zzz -->
-  <g font-family="'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700"
-     fill="none" stroke-linejoin="round" filter="url(#glow-pink)">
-    <text x="236" y="108" font-size="24" stroke="#ff2bd6" stroke-width="3">z</text>
-    <text x="262" y="82" font-size="34" stroke="#ff2bd6" stroke-width="3.5">z</text>
-    <text x="294" y="52" font-size="46" stroke="#ff2bd6" stroke-width="4">Z</text>
+  <g font-family="'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" fill="#a9a6f5">
+    <text x="236" y="108" font-size="24">z</text>
+    <text x="262" y="82" font-size="34">z</text>
+    <text x="294" y="52" font-size="46">Z</text>
   </g>
 
   <!-- wordmark -->
-  <g font-family="'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600"
-     font-size="82" stroke-linejoin="round">
-    <text x="350" y="186" textLength="790" lengthAdjust="spacingAndGlyphs"
-          fill="none" stroke="#ff2bd6" stroke-width="6" filter="url(#glow-pink)">neon-auto-suspend</text>
-    <text x="350" y="186" textLength="790" lengthAdjust="spacingAndGlyphs"
-          fill="none" stroke="#ffe3fa" stroke-width="1.6">neon-auto-suspend</text>
-  </g>
+  <text x="350" y="186" textLength="790" lengthAdjust="spacingAndGlyphs"
+        font-family="'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700"
+        font-size="82" fill="#f4f3fb">neon-auto-suspend</text>
 
   <!-- tagline -->
   <text x="353" y="242" textLength="600" lengthAdjust="spacingAndGlyphs"
         font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="21" letter-spacing="3"
-        fill="#7ef9ff" fill-opacity="0.9" filter="url(#glow-soft)">EEPY IN MILLISECONDS · NOT MINUTES</text>
+        fill="#a9a6f5">EEPY IN MILLISECONDS · NOT MINUTES</text>
 </svg>

@@ -1,6 +1,6 @@
 # Recipes
 
-[← Back to README](../README.md) · [Configuration](configuration.md) · [API](api.md) · [How it works](how-it-works.md)
+[← Back to README](../README.md) · [Configuration](configuration.md) · [API](api.md) · [How it works](how-it-works.md) · [Production](production.md)
 
 Bedtime stories for common stacks, ready to copy and paste. 📖 Every recipe follows the same three rules:
 

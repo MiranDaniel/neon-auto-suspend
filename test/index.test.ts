@@ -195,16 +195,22 @@ describe("failures and retries", () => {
   });
 
   test("times out a hanging request", async () => {
-    const { db } = setup({ timeoutMs: 20, retry: false }, ({ init }) => {
-      return new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason)));
-    });
-    const error = await db.suspend().then(
-      () => assert.fail("should reject"),
-      (e: unknown) => e,
-    );
-    assert.ok(error instanceof NeonSuspendError);
-    assert.equal(error.status, undefined);
-    assert.equal(error.retryable, true);
+    // AbortSignal.timeout() uses an unref'd timer; keep the loop alive like a real socket would.
+    const keepAlive = setInterval(() => {}, 1_000);
+    try {
+      const { db } = setup({ timeoutMs: 20, retry: false }, ({ init }) => {
+        return new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason)));
+      });
+      const error = await db.suspend().then(
+        () => assert.fail("should reject"),
+        (e: unknown) => e,
+      );
+      assert.ok(error instanceof NeonSuspendError);
+      assert.equal(error.status, undefined);
+      assert.equal(error.retryable, true);
+    } finally {
+      clearInterval(keepAlive);
+    }
   });
 
   test("suspend() rejects with NeonSuspendError", async () => {

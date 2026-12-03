@@ -1,11 +1,19 @@
 # How it works
 
-[← Back to README](../README.md) · [Configuration](configuration.md) · [API](api.md) · [Recipes](recipes.md)
+[← Back to README](../README.md) · [Configuration](configuration.md) · [API](api.md) · [Recipes](recipes.md) · [Production](production.md)
 
 neon-auto-suspend is a reference counter with a timer and a single HTTP call. There's no
 polling, no background loop, no connection to your database, and no lullaby required.
 
+<p align="center">
+  <img src="assets/architecture.svg" alt="Architecture: the in-process tracker sends one suspend request to the Neon API; queries go straight to the compute" width="860">
+</p>
+
 ## The state machine
+
+<p align="center">
+  <img src="assets/lifecycle.svg" alt="Lifecycle: Quiet, Busy, Scheduled, Suspending" width="860">
+</p>
 
 ```mermaid
 stateDiagram-v2

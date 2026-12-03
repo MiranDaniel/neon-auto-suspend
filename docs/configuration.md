@@ -1,6 +1,6 @@
 # Configuration
 
-[← Back to README](../README.md) · [API](api.md) · [Recipes](recipes.md) · [How it works](how-it-works.md)
+[← Back to README](../README.md) · [API](api.md) · [Recipes](recipes.md) · [How it works](how-it-works.md) · [Production](production.md)
 
 Tune your database's bedtime routine. 🛏️
 

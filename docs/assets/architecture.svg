@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 440" width="1000" height="440" role="img" aria-labelledby="title desc">
+  <title id="title">Where neon-auto-suspend sits</title>
+  <desc id="desc">Inside your app process, your code calls wrap or begin on the tracker. Queries go straight from your driver to the Neon compute. The tracker sends one suspend request to the Neon API, which suspends the compute. The compute wakes on the next connection.</desc>
+  <defs>
+    <marker id="a-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#9a9cb8"/>
+    </marker>
+    <marker id="a-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8b93f5"/>
+    </marker>
+    <marker id="a-yellow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#ffd479"/>
+    </marker>
+  </defs>
+
+  <rect width="1000" height="440" rx="24" fill="#1f2235"/>
+
+  <g font-family="'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+    <text x="40" y="50" font-size="22" font-weight="700" fill="#f4f3fb">Where it sits</text>
+    <text x="40" y="74" font-size="14" fill="#9a9cb8">An in-process library. No sidecar, no proxy, no extra database connections.</text>
+
+    <!-- app process -->
+    <rect x="40" y="96" width="400" height="314" rx="16" fill="#2a2e47"/>
+    <text x="60" y="124" font-size="13" fill="#9a9cb8" letter-spacing="1">YOUR APP PROCESS</text>
+
+    <rect x="70" y="140" width="340" height="64" rx="10" fill="#1f2235" stroke="#3d4262"/>
+    <text x="240" y="168" font-size="16" font-weight="700" fill="#f4f3fb" text-anchor="middle">your code</text>
+    <text x="240" y="189" font-size="13" fill="#9a9cb8" text-anchor="middle">any Postgres driver or ORM</text>
+
+    <line x1="240" y1="204" x2="240" y2="246" stroke="#8b93f5" stroke-width="2" marker-end="url(#a-blue)"/>
+    <text x="252" y="230" font-size="13" fill="#c9ccff">wrap() / begin()</text>
+
+    <rect x="70" y="250" width="340" height="140" rx="10" fill="#1f2235" stroke="#8b93f5" stroke-width="2"/>
+    <text x="90" y="280" font-size="16" font-weight="700" fill="#c9ccff">neon-auto-suspend</text>
+    <g font-size="14" fill="#d6d6e6">
+      <circle cx="96" cy="306" r="3" fill="#8b93f5"/><text x="108" y="311">in-flight counter</text>
+      <circle cx="96" cy="332" r="3" fill="#8b93f5"/><text x="108" y="337">bedtime timer (delayMs)</text>
+      <circle cx="96" cy="358" r="3" fill="#8b93f5"/><text x="108" y="363">retries · timeouts · hooks</text>
+    </g>
+
+    <!-- compute -->
+    <rect x="600" y="130" width="360" height="96" rx="14" fill="#2a2e47" stroke="#ffd479" stroke-width="2"/>
+    <text x="620" y="162" font-size="16" font-weight="700" fill="#f4f3fb">Neon compute</text>
+    <text x="620" y="184" font-size="13" fill="#9a9cb8">Postgres · ep-cool-darkness-123456</text>
+    <text x="620" y="206" font-size="13" fill="#ffd479">wakes on the next connection</text>
+
+    <!-- api -->
+    <rect x="600" y="282" width="360" height="96" rx="14" fill="#2a2e47" stroke="#3d4262"/>
+    <text x="620" y="314" font-size="16" font-weight="700" fill="#f4f3fb">Neon API</text>
+    <text x="620" y="336" font-size="13" fill="#9a9cb8">control plane · console.neon.tech/api/v2</text>
+    <text x="620" y="358" font-size="13" fill="#9a9cb8">authenticated with your API key</text>
+
+    <!-- queries: code -> compute -->
+    <line x1="410" y1="172" x2="598" y2="172" stroke="#ffd479" stroke-width="2" marker-end="url(#a-yellow)"/>
+    <text x="504" y="162" font-size="13" fill="#ffd479" text-anchor="middle">queries</text>
+
+    <!-- suspend: tracker -> api -->
+    <line x1="410" y1="330" x2="598" y2="330" stroke="#8b93f5" stroke-width="2" marker-end="url(#a-blue)"/>
+    <text x="504" y="320" font-size="13" fill="#c9ccff" text-anchor="middle">POST …/suspend</text>
+    <text x="504" y="350" font-size="12" fill="#9a9cb8" text-anchor="middle">once per quiet gap</text>
+
+    <!-- api -> compute -->
+    <line x1="780" y1="282" x2="780" y2="230" stroke="#9a9cb8" stroke-width="2" marker-end="url(#a-muted)"/>
+    <text x="792" y="261" font-size="13" fill="#9a9cb8">suspends</text>
+  </g>
+</svg>

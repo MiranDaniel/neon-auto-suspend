@@ -1,6 +1,6 @@
 # API reference
 
-[← Back to README](../README.md) · [Configuration](configuration.md) · [Recipes](recipes.md) · [How it works](how-it-works.md)
+[← Back to README](../README.md) · [Configuration](configuration.md) · [Recipes](recipes.md) · [How it works](how-it-works.md) · [Production](production.md)
 
 ```ts
 import { autoSuspend, eepy, parseEndpointId, NeonSuspendError } from "neon-auto-suspend";
