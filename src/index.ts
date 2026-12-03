@@ -187,7 +187,7 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
   const doFetch = options.fetch ?? globalThis.fetch;
   const shouldSuspend = options.shouldSuspend;
   const onSuspend = options.onSuspend;
-  const onError = options.onError ?? ((error) => console.warn(`${TAG} couldn't tuck the compute in: ${error.message}`));
+  const onError = options.onError ?? ((error) => console.warn(`${TAG} suspend failed: ${error.message}`));
   const log =
     typeof options.debug === "function"
       ? options.debug
@@ -242,8 +242,8 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
 
   log?.(
     enabled
-      ? `watching ${endpointId} (project ${projectId}), bedtime delay ${delayMs} ms`
-      : "disabled: staying wide awake, calls pass straight through",
+      ? `watching ${endpointId} (project ${projectId}), suspend delay ${delayMs} ms`
+      : "disabled: calls pass straight through",
   );
 
   async function callApi(): Promise<SuspendInfo> {
@@ -272,16 +272,16 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
       }
       if (!error.retryable || attempt >= maxAttempts) throw error;
       const wait = Math.min(maxDelayMs, retryAfterMs ?? minDelayMs * 2 ** (attempt - 1));
-      log?.(`attempt ${attempt} failed (${error.message}); hitting snooze for ${wait} ms`);
+      log?.(`attempt ${attempt} failed (${error.message}); retrying in ${wait} ms`);
       await sleep(wait);
     }
   }
 
   function suspend(): Promise<void> {
     if (!enabled) return Promise.resolve();
-    log?.(`tucking ${endpointId} in`);
+    log?.(`suspending ${endpointId}`);
     const request = callApi().then((info) => {
-      log?.(`${endpointId} is asleep (${info.durationMs} ms, ${info.attempts} attempt(s))`);
+      log?.(`${endpointId} suspended (${info.durationMs} ms, ${info.attempts} ${info.attempts === 1 ? "attempt" : "attempts"})`);
       safely(() => onSuspend?.(info));
     });
     const tracked: Promise<void> = request
@@ -343,7 +343,7 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
       const promise = new Promise<void>((r) => (resolve = r));
       pending = { promise, resolve };
     }
-    log?.(delayMs ? `all quiet; bedtime in ${delayMs} ms` : "all quiet; bedtime now");
+    log?.(`suspend scheduled in ${delayMs} ms`);
     timer = setTimeout(fire, delayMs);
   }
 
@@ -366,7 +366,7 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
       if (running === 0) schedule();
     };
     if (inflight) {
-      log?.("shh, it's falling asleep; waiting before waking it again");
+      log?.("waiting for the in-flight suspend");
       await inflight;
     }
     return release;
@@ -386,7 +386,7 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
     clearTimer();
     pending?.resolve();
     pending = undefined;
-    log?.("bedtime cancelled");
+    log?.("scheduled suspend cancelled");
     return true;
   }
 
@@ -406,15 +406,6 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
     },
   };
 }
-
-/**
- * {@link autoSuspend}, but eepy. Same function, sleepier name.
- *
- * @example
- * import { eepy } from "neon-auto-suspend";
- * const db = eepy({ delayMs: 1_000 });
- */
-export const eepy: typeof autoSuspend = autoSuspend;
 
 function missing(option: string, source: string): TypeError {
   return new TypeError(`${TAG} missing ${option}: pass options.${option} or set ${source}`);

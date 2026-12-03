@@ -1,39 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  autoSuspend,
-  eepy,
-  parseEndpointId,
-  NeonSuspendError,
-  type AutoSuspendOptions,
-  type SuspendInfo,
-} from "../src/index.ts";
-
-type Call = { url: string; init: RequestInit };
-type Responder = (call: Call, n: number) => Response | Promise<Response>;
-
-const ok: Responder = () => new Response("{}", { status: 200 });
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/** Never touches the real API or the real environment. */
-function setup(overrides: Partial<AutoSuspendOptions> = {}, respond: Responder = ok) {
-  const calls: Call[] = [];
-  const fetch = (async (url: string, init: RequestInit) => {
-    const call = { url, init };
-    calls.push(call);
-    return respond(call, calls.length);
-  }) as unknown as typeof globalThis.fetch;
-  const db = autoSuspend({
-    apiKey: "key",
-    projectId: "proj",
-    endpointId: "ep-x",
-    env: {},
-    fetch,
-    retry: { minDelayMs: 1, maxDelayMs: 5 },
-    ...overrides,
-  });
-  return { db, calls };
-}
+import { autoSuspend, parseEndpointId, NeonSuspendError, type SuspendInfo } from "../src/index.ts";
+import { setup, sleep } from "./helpers.ts";
 
 describe("scheduling", () => {
   test("suspends once after a call, with the right request", async () => {
@@ -352,10 +320,6 @@ describe("shouldSuspend", () => {
   });
 });
 
-test("eepy is autoSuspend", () => {
-  assert.equal(eepy, autoSuspend);
-});
-
 describe("configuration", () => {
   const url = "postgresql://user:pw@ep-cool-darkness-123456-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require";
 
@@ -444,7 +408,27 @@ describe("configuration", () => {
     const { db } = setup({ debug: (m) => lines.push(m) });
     await db.wrap(() => 1);
     await db.settled();
-    assert.ok(lines.some((l) => l.includes("watching ep-x")));
-    assert.ok(lines.some((l) => l.includes("ep-x is asleep")));
+    assert.ok(lines.includes("watching ep-x (project proj), suspend delay 0 ms"));
+    assert.ok(lines.includes("suspend scheduled in 0 ms"));
+    assert.ok(lines.includes("suspending ep-x"));
+    assert.ok(lines.some((l) => /^ep-x suspended \(\d+ ms, 1 attempt\)$/.test(l)));
+  });
+
+  test("default onError message is plain", async () => {
+    const warnings: string[] = [];
+    const original = console.warn;
+    console.warn = (message: string) => warnings.push(message);
+    try {
+      const { db } = setup({ retry: false }, () => new Response("bad key", { status: 401 }));
+      await db.wrap(() => 1);
+      await db.settled();
+    } finally {
+      console.warn = original;
+    }
+    assert.equal(warnings.length, 1);
+    assert.ok(
+      warnings[0].startsWith("[neon-auto-suspend] suspend failed: Neon API responded 401"),
+      warnings[0],
+    );
   });
 });
