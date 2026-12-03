@@ -139,6 +139,9 @@ export class NeonSuspendError extends Error {
 }
 
 const DEFAULT_API_URL = "https://console.neon.tech/api/v2";
+// Neon operation statuses: scheduling, running, cancelling are still in progress.
+const DONE = new Set(["finished", "skipped"]);
+const FAILED = new Set(["failed", "error", "cancelled"]);
 const TAG = "[neon-auto-suspend]";
 
 /**
@@ -187,7 +190,7 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
   const doFetch = options.fetch ?? globalThis.fetch;
   const shouldSuspend = options.shouldSuspend;
   const onSuspend = options.onSuspend;
-  const onError = options.onError ?? ((error) => console.warn(`${TAG} couldn't tuck the compute in: ${error.message}`));
+  const onError = options.onError ?? ((error) => console.warn(`${TAG} suspend failed: ${error.message}`));
   const log =
     typeof options.debug === "function"
       ? options.debug
@@ -227,9 +230,10 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
     if (typeof doFetch !== "function") throw new TypeError(`${TAG} no fetch available; pass options.fetch`);
   }
 
-  const url =
-    `${(options.apiUrl ?? DEFAULT_API_URL).replace(/\/+$/, "")}` +
-    `/projects/${encodeURIComponent(projectId ?? "")}/endpoints/${encodeURIComponent(endpointId ?? "")}/suspend`;
+  const projectUrl =
+    `${(options.apiUrl ?? DEFAULT_API_URL).replace(/\/+$/, "")}` + `/projects/${encodeURIComponent(projectId ?? "")}`;
+  const url = `${projectUrl}/endpoints/${encodeURIComponent(endpointId ?? "")}/suspend`;
+  const headers = { Authorization: `Bearer ${apiKey}`, Accept: "application/json" };
 
   let running = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -242,46 +246,92 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
 
   log?.(
     enabled
-      ? `watching ${endpointId} (project ${projectId}), bedtime delay ${delayMs} ms`
-      : "disabled: staying wide awake, calls pass straight through",
+      ? `watching ${endpointId} (project ${projectId}), suspend delay ${delayMs} ms`
+      : "disabled: calls pass straight through",
   );
 
   async function callApi(): Promise<SuspendInfo> {
     const started = Date.now();
     for (let attempt = 1; ; attempt++) {
-      let error: NeonSuspendError;
+      let error: NeonSuspendError | undefined;
       let retryAfterMs: number | undefined;
+      let accepted: string | undefined;
       try {
-        const res = await doFetch(url, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json" },
-          signal: AbortSignal.timeout(timeoutMs),
-        });
+        const res = await doFetch(url, { method: "POST", headers, signal: AbortSignal.timeout(timeoutMs) });
         const body = await res.text().catch(() => "");
-        if (res.ok) return { endpointId: endpointId!, durationMs: Date.now() - started, attempts: attempt };
-        const detail = body ? `: ${body.slice(0, 500)}` : "";
-        error = new NeonSuspendError(`Neon API responded ${res.status} ${res.statusText}`.trim() + detail, {
-          status: res.status,
-          body,
-          attempts: attempt,
-        });
-        retryAfterMs = parseRetryAfter(res.headers.get("retry-after"));
+        if (res.ok) {
+          accepted = body;
+        } else {
+          const detail = body ? `: ${body.slice(0, 500)}` : "";
+          error = new NeonSuspendError(`Neon API responded ${res.status} ${res.statusText}`.trim() + detail, {
+            status: res.status,
+            body,
+            attempts: attempt,
+          });
+          retryAfterMs = parseRetryAfter(res.headers.get("retry-after"));
+        }
       } catch (cause) {
         const reason = cause instanceof Error ? cause.message : String(cause);
         error = new NeonSuspendError(`Neon API request failed: ${reason}`, { attempts: attempt, cause });
       }
-      if (!error.retryable || attempt >= maxAttempts) throw error;
+      if (accepted !== undefined) {
+        await waitForOperations(accepted, attempt);
+        return { endpointId: endpointId!, durationMs: Date.now() - started, attempts: attempt };
+      }
+      if (!error || !error.retryable || attempt >= maxAttempts) throw error;
       const wait = Math.min(maxDelayMs, retryAfterMs ?? minDelayMs * 2 ** (attempt - 1));
-      log?.(`attempt ${attempt} failed (${error.message}); hitting snooze for ${wait} ms`);
+      log?.(`attempt ${attempt} failed (${error.message}); retrying in ${wait} ms`);
       await sleep(wait);
+    }
+  }
+
+  // The suspend endpoint answers before the compute has stopped: it returns the operations it
+  // started. Poll those until they finish, so calls held back by the in-flight suspend don't
+  // reach a compute that is still shutting down. Gives up quietly after `timeoutMs`.
+  async function waitForOperations(body: string, attempts: number): Promise<void> {
+    let operations: { id?: unknown; status?: unknown }[] = [];
+    try {
+      const parsed = JSON.parse(body) as { operations?: unknown };
+      if (Array.isArray(parsed.operations)) operations = parsed.operations;
+    } catch {
+      return;
+    }
+    const deadline = Date.now() + timeoutMs;
+    for (const operation of operations) {
+      let status = operation.status;
+      const id = typeof operation.id === "string" ? operation.id : undefined;
+      for (let pause = 100; id && !DONE.has(String(status)); pause = Math.min(pause * 2, 1_000)) {
+        if (FAILED.has(String(status))) {
+          throw new NeonSuspendError(`suspend operation ${id} ended as ${status}`, { attempts, retryable: false });
+        }
+        const left = deadline - Date.now();
+        if (left <= 0) {
+          log?.(`suspend operation ${id} still ${status} after ${timeoutMs} ms; not waiting any longer`);
+          return;
+        }
+        await sleep(Math.min(pause, left));
+        try {
+          const res = await doFetch(`${projectUrl}/operations/${encodeURIComponent(id)}`, {
+            method: "GET",
+            headers,
+            signal: AbortSignal.timeout(timeoutMs),
+          });
+          if (!res.ok) throw new Error(`Neon API responded ${res.status}`);
+          status = ((await res.json()) as { operation?: { status?: unknown } }).operation?.status;
+        } catch (cause) {
+          const reason = cause instanceof Error ? cause.message : String(cause);
+          log?.(`couldn't check suspend operation ${id} (${reason}); not waiting any longer`);
+          return;
+        }
+      }
     }
   }
 
   function suspend(): Promise<void> {
     if (!enabled) return Promise.resolve();
-    log?.(`tucking ${endpointId} in`);
+    log?.(`suspending ${endpointId}`);
     const request = callApi().then((info) => {
-      log?.(`${endpointId} is asleep (${info.durationMs} ms, ${info.attempts} attempt(s))`);
+      log?.(`${endpointId} suspended (${info.durationMs} ms, ${info.attempts} ${info.attempts === 1 ? "attempt" : "attempts"})`);
       safely(() => onSuspend?.(info));
     });
     const tracked: Promise<void> = request
@@ -295,13 +345,16 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
 
   // Asks shouldSuspend. While it runs it counts as in flight, so begin() waits for it.
   async function approved(hook: () => boolean | Promise<boolean>): Promise<boolean> {
-    const answer = (async () => hook())();
-    const tracked: Promise<void> = answer
-      .then(noop, noop)
-      .finally(() => {
-        if (inflight === tracked) inflight = undefined;
-      });
+    // Count the hook as in flight before it runs, so a call that starts inside it waits like
+    // any other instead of rescheduling the suspend on every tick.
+    let open!: () => void;
+    const tracked = new Promise<void>((resolve) => (open = resolve));
     inflight = tracked;
+    const answer = (async () => hook())();
+    answer.then(noop, noop).finally(() => {
+      if (inflight === tracked) inflight = undefined;
+      open();
+    });
     try {
       if (await answer) return true;
       log?.("shouldSuspend returned false; skipping this suspend");
@@ -343,7 +396,7 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
       const promise = new Promise<void>((r) => (resolve = r));
       pending = { promise, resolve };
     }
-    log?.(delayMs ? `all quiet; bedtime in ${delayMs} ms` : "all quiet; bedtime now");
+    log?.(`suspend scheduled in ${delayMs} ms`);
     timer = setTimeout(fire, delayMs);
   }
 
@@ -366,7 +419,7 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
       if (running === 0) schedule();
     };
     if (inflight) {
-      log?.("shh, it's falling asleep; waiting before waking it again");
+      log?.("waiting for the in-flight suspend");
       await inflight;
     }
     return release;
@@ -386,7 +439,7 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
     clearTimer();
     pending?.resolve();
     pending = undefined;
-    log?.("bedtime cancelled");
+    log?.("scheduled suspend cancelled");
     return true;
   }
 
@@ -406,15 +459,6 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
     },
   };
 }
-
-/**
- * {@link autoSuspend}, but eepy. Same function, sleepier name.
- *
- * @example
- * import { eepy } from "neon-auto-suspend";
- * const db = eepy({ delayMs: 1_000 });
- */
-export const eepy: typeof autoSuspend = autoSuspend;
 
 function missing(option: string, source: string): TypeError {
   return new TypeError(`${TAG} missing ${option}: pass options.${option} or set ${source}`);

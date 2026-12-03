@@ -1,0 +1,23 @@
+{
+  "name": "neon-auto-suspend-example-prisma",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "setup": "prisma generate && prisma db push",
+    "start": "node --env-file-if-exists=.env index.ts",
+    "check": "prisma generate && tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "neon-auto-suspend": "file:../..",
+    "@prisma/client": "^7.10.1",
+    "@prisma/adapter-neon": "^7.10.1"
+  },
+  "devDependencies": {
+    "prisma": "^7.10.1",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

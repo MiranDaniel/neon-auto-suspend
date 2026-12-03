@@ -1,15 +1,15 @@
 # Contributing
 
-Thanks for helping make Neon computes sleep better. 🌙
+Thanks for helping improve neon-auto-suspend.
 
 ## Ground rules
 
 - **Zero runtime dependencies.** The library should run anywhere with `fetch`.
 - **No Node built-ins in `src/`.** Edge runtimes have to keep working.
 - **Every behavior change comes with a test** in `test/`. The tests never touch the real
-  Neon API; use the `setup()` helper and its fake `fetch`.
+  Neon API; use the `setup()` helper in `test/helpers.ts` and its fake `fetch`.
 - **Docs move with the code.** If you add or change an option, update
-  `docs/configuration.md`, `docs/api.md`, the README table and `CHANGELOG.md`.
+  `docs/reference/configuration.md`, `docs/reference/api.md` and `CHANGELOG.md`.
 
 ## Setup
 

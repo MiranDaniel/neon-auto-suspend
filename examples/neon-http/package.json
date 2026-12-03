@@ -1,0 +1,20 @@
+{
+  "name": "neon-auto-suspend-example-neon-http",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env index.ts",
+    "check": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "neon-auto-suspend": "file:../..",
+    "@neondatabase/serverless": "^1.2.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

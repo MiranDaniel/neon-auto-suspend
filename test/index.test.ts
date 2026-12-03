@@ -1,39 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  autoSuspend,
-  eepy,
-  parseEndpointId,
-  NeonSuspendError,
-  type AutoSuspendOptions,
-  type SuspendInfo,
-} from "../src/index.ts";
-
-type Call = { url: string; init: RequestInit };
-type Responder = (call: Call, n: number) => Response | Promise<Response>;
-
-const ok: Responder = () => new Response("{}", { status: 200 });
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/** Never touches the real API or the real environment. */
-function setup(overrides: Partial<AutoSuspendOptions> = {}, respond: Responder = ok) {
-  const calls: Call[] = [];
-  const fetch = (async (url: string, init: RequestInit) => {
-    const call = { url, init };
-    calls.push(call);
-    return respond(call, calls.length);
-  }) as unknown as typeof globalThis.fetch;
-  const db = autoSuspend({
-    apiKey: "key",
-    projectId: "proj",
-    endpointId: "ep-x",
-    env: {},
-    fetch,
-    retry: { minDelayMs: 1, maxDelayMs: 5 },
-    ...overrides,
-  });
-  return { db, calls };
-}
+import { autoSuspend, parseEndpointId, NeonSuspendError, type SuspendInfo } from "../src/index.ts";
+import { setup, sleep } from "./helpers.ts";
 
 describe("scheduling", () => {
   test("suspends once after a call, with the right request", async () => {
@@ -137,6 +105,56 @@ describe("scheduling", () => {
     assert.equal(await add(2, 3), 5);
     await db.settled();
     assert.equal(calls.length, 1);
+  });
+});
+
+describe("waiting for the suspend operation", () => {
+  const running = () =>
+    new Response(JSON.stringify({ operations: [{ id: "op-1", action: "suspend_compute", status: "running" }] }));
+  const operation = (status: string) => new Response(JSON.stringify({ operation: { id: "op-1", status } }));
+
+  test("calls wait until the suspend operation has finished", async () => {
+    const order: string[] = [];
+    let polls = 0;
+    const { db, calls } = setup({}, ({ url }) => {
+      if (url.endsWith("/suspend")) return running();
+      polls++;
+      if (polls < 2) return operation("running");
+      order.push("operation finished");
+      return operation("finished");
+    });
+    await db.wrap(() => 1);
+    await sleep(5); // the POST has answered; the operation is still running
+    await db.wrap(() => order.push("second call"));
+    assert.deepEqual(order.slice(0, 2), ["operation finished", "second call"]);
+    assert.match(calls[1].url, /\/projects\/proj\/operations\/op-1$/);
+    assert.equal(calls[1].init.method, "GET");
+    await db.settled();
+  });
+
+  test("a suspend operation that fails is reported to onError", async () => {
+    const errors: NeonSuspendError[] = [];
+    const { db } = setup({ onError: (e) => errors.push(e) }, ({ url }) =>
+      url.endsWith("/suspend") ? running() : operation("failed"),
+    );
+    await db.wrap(() => 1);
+    await db.settled();
+    assert.equal(errors.length, 1);
+    assert.match(errors[0].message, /suspend operation op-1 ended as failed/);
+    assert.equal(errors[0].retryable, false);
+  });
+
+  test("stops waiting after timeoutMs and lets calls through", async () => {
+    const suspended: SuspendInfo[] = [];
+    const { db } = setup({ timeoutMs: 60, onSuspend: (i) => suspended.push(i) }, ({ url }) =>
+      url.endsWith("/suspend") ? running() : operation("running"),
+    );
+    const started = Date.now();
+    await db.wrap(() => 1);
+    await db.settled();
+    const elapsed = Date.now() - started;
+    assert.ok(elapsed >= 50 && elapsed < 1000, `waited ${elapsed} ms`);
+    assert.equal(suspended.length, 1);
   });
 });
 
@@ -338,6 +356,26 @@ describe("shouldSuspend", () => {
     assert.equal(calls.length, 1);
   });
 
+  test("a tracked call made inside the hook waits instead of re-asking it forever", async () => {
+    let asked = 0;
+    let misbehave = true;
+    const { db, calls } = setup({
+      shouldSuspend: () => {
+        asked++;
+        if (!misbehave) return false;
+        return db.wrap(() => 1).then(() => true); // misuse: a tracked call inside the hook
+      },
+    });
+    try {
+      await db.wrap(() => 1);
+      await sleep(50);
+      assert.equal(asked, 1, "the hook must not be asked again on every tick");
+      assert.equal(calls.length, 0);
+    } finally {
+      misbehave = false; // ends the loop if there is one, so the test process can exit
+    }
+  });
+
   test("a manual suspend() ignores the hook", async () => {
     let asked = 0;
     const { db, calls } = setup({
@@ -350,10 +388,6 @@ describe("shouldSuspend", () => {
     assert.equal(asked, 0);
     assert.equal(calls.length, 1);
   });
-});
-
-test("eepy is autoSuspend", () => {
-  assert.equal(eepy, autoSuspend);
 });
 
 describe("configuration", () => {
@@ -444,7 +478,27 @@ describe("configuration", () => {
     const { db } = setup({ debug: (m) => lines.push(m) });
     await db.wrap(() => 1);
     await db.settled();
-    assert.ok(lines.some((l) => l.includes("watching ep-x")));
-    assert.ok(lines.some((l) => l.includes("ep-x is asleep")));
+    assert.ok(lines.includes("watching ep-x (project proj), suspend delay 0 ms"));
+    assert.ok(lines.includes("suspend scheduled in 0 ms"));
+    assert.ok(lines.includes("suspending ep-x"));
+    assert.ok(lines.some((l) => /^ep-x suspended \(\d+ ms, 1 attempt\)$/.test(l)));
+  });
+
+  test("default onError message is plain", async () => {
+    const warnings: string[] = [];
+    const original = console.warn;
+    console.warn = (message: string) => warnings.push(message);
+    try {
+      const { db } = setup({ retry: false }, () => new Response("bad key", { status: 401 }));
+      await db.wrap(() => 1);
+      await db.settled();
+    } finally {
+      console.warn = original;
+    }
+    assert.equal(warnings.length, 1);
+    assert.ok(
+      warnings[0].startsWith("[neon-auto-suspend] suspend failed: Neon API responded 401"),
+      warnings[0],
+    );
   });
 });

@@ -1,10 +1,8 @@
 # Configuration
 
-[← Back to README](../README.md) · [API](api.md) · [Recipes](recipes.md) · [How it works](how-it-works.md) · [Production](production.md)
+[Docs](../README.md) › Reference › Configuration
 
-Tune your database's bedtime routine. 🛏️
-
-`autoSuspend(options?)` (or its alias `eepy()`) takes one optional object. Anything you leave out comes from
+`autoSuspend(options?)` takes one optional object. Anything you leave out comes from
 environment variables, so in most apps the whole setup is:
 
 ```ts
@@ -162,12 +160,13 @@ it's busy, such as a Neon Function cron that records its runs in a table:
 import { neon } from "@neondatabase/serverless";
 import { autoSuspend } from "neon-auto-suspend";
 
-const sql = neon(process.env.DATABASE_URL!);
+// A plain, untracked client for the check.
+const untracked = neon(process.env.DATABASE_URL!);
 
 const db = autoSuspend({
   delayMs: 2_000,
   shouldSuspend: async () => {
-    const [{ busy }] = await sql`
+    const [{ busy }] = await untracked`
       SELECT exists(SELECT 1 FROM cron_runs WHERE finished_at IS NULL) AS busy`;
     return !busy;
   },
@@ -177,14 +176,15 @@ const db = autoSuspend({
 - **Calls that start while it runs wait for it**, the same way they wait for a suspend on
   the wire, so keep it fast. If one starts anyway, this suspend is skipped and the next is
   scheduled when that call ends.
-- **Don't call `wrap()` or `begin()` inside it.** They wait for the hook, so the hook would
-  never finish. Query the database directly, as above.
+- **Use an untracked client inside it.** A tracked client, `wrap()` or `begin()` waits
+  for the hook itself, so the hook would never finish and every later query would wait
+  forever.
 - **If it throws or rejects**, the suspend is skipped and `onError` receives a
   `NeonSuspendError` with `attempts: 0` and what was thrown as `cause`.
 - **Manual `suspend()` calls don't ask it.**
 - **It narrows the race, it doesn't close it.** A client that starts between the hook's
   answer and the suspend can still lose its connection. See
-  [sharing a compute](production.md#sharing-a-compute-with-another-client).
+  [sharing a compute](../guides/sharing-a-compute.md#when-one-other-client-shares-the-compute).
 
 ---
 
@@ -198,7 +198,8 @@ const db = autoSuspend({
 | Default | `10000` |
 
 Timeout for each attempt at the suspend API, enforced with `AbortSignal.timeout`. A timeout
-counts as a transient failure and is retried.
+counts as a transient failure and is retried. It also caps how long the tracker waits for
+the suspend operation to finish after the API has accepted it.
 
 ### `retry`
 
@@ -290,6 +291,20 @@ Logs lifecycle events: scheduling, suspending, retries, waiting for an in-flight
 autoSuspend({ debug: true });                          // console.debug("[neon-auto-suspend] …")
 autoSuspend({ debug: (m) => logger.debug(m) });         // your logger
 ```
+
+A typical run, with `delayMs: 2000`:
+
+```
+[neon-auto-suspend] watching ep-cool-darkness-123456 (project lucky-art-123456), suspend delay 2000 ms
+[neon-auto-suspend] suspend scheduled in 2000 ms
+[neon-auto-suspend] suspending ep-cool-darkness-123456
+[neon-auto-suspend] attempt 1 failed (Neon API responded 423 Locked); retrying in 250 ms
+[neon-auto-suspend] ep-cool-darkness-123456 suspended (… ms, 2 attempts)
+```
+
+Other messages: `waiting for the in-flight suspend` when a call starts while a suspend is
+on the wire, `scheduled suspend cancelled` after `db.cancel()`, and
+`shouldSuspend returned false; skipping this suspend` when the hook says no.
 
 ---
 

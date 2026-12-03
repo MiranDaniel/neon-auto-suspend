@@ -1,18 +1,24 @@
 # How it works
 
-[← Back to README](../README.md) · [Configuration](configuration.md) · [API](api.md) · [Recipes](recipes.md) · [Production](production.md)
+[Docs](README.md) › How it works
 
 neon-auto-suspend is a reference counter with a timer and a single HTTP call. There's no
-polling, no background loop, no connection to your database, and no lullaby required.
+polling, no background loop and no connection to your database.
 
 <p align="center">
-  <img src="assets/architecture.svg" alt="Architecture: the in-process tracker sends one suspend request to the Neon API; queries go straight to the compute" width="860">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.svg">
+    <img src="assets/architecture-light.svg" alt="Inside your app process, your code runs queries against the Neon compute through a tracked client; the tracker sends POST suspend to the Neon API when the last call ends." width="860">
+  </picture>
 </p>
 
 ## The state machine
 
 <p align="center">
-  <img src="assets/lifecycle.svg" alt="Lifecycle: Quiet, Busy, Scheduled, Suspending" width="860">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/lifecycle-dark.svg">
+    <img src="assets/lifecycle-light.svg" alt="Lifecycle: Quiet, Busy, Scheduled, Suspending, with the shouldSuspend check before Suspending." width="860">
+  </picture>
 </p>
 
 ```mermaid
@@ -23,17 +29,19 @@ stateDiagram-v2
     Busy --> Busy: more calls start or end
     Busy --> Scheduled: last call ends
     Scheduled --> Busy: a call starts (timer cancelled)
-    Scheduled --> Quiet: cancel()
+    Scheduled --> Quiet: cancel(), or shouldSuspend says no
     Scheduled --> Suspending: delayMs elapses
     Suspending --> Quiet: API answers, or retries run out (onError)
 ```
 
-1. **Quiet.** Nothing is tracked. The compute is suspended, or is about to be.
+1. **Quiet.** Nothing is tracked. The compute is suspended, about to be, or was left up
+   because `cancel()` or `shouldSuspend` skipped the suspend.
 2. **Busy.** At least one `wrap()` or `begin()` is running. `inFlight` counts them.
 3. **Scheduled.** The last call just ended and a `setTimeout(delayMs)` is armed. Any new
    call cancels it.
 4. **Suspending.** `POST /projects/{project_id}/endpoints/{endpoint_id}/suspend` is on
-   the wire, with retries if needed.
+   the wire, with retries if needed, followed by polling its operation until the compute
+   has stopped.
 
 Even with `delayMs: 0` the suspend goes through a timer, not a synchronous call. Code
 like `await db.wrap(a); await db.wrap(b);` starts `b` in a microtask, before the timer
@@ -43,7 +51,11 @@ fires, so two sequential queries share one suspend instead of fighting over the 
 
 What if a request arrives *while* the suspend request is in flight? The new query could
 connect to the compute just before it shuts down and lose its connection. So `wrap()` and
-`begin()` wait for the in-flight suspend to finish before running your code:
+`begin()` wait for the in-flight suspend to finish before running your code.
+
+The suspend endpoint answers before the compute has stopped, with the operation it
+started. The tracker polls that operation (`GET …/operations/{id}`) until it finishes, so
+the waiting call reaches a compute that is fully suspended and wakes it cleanly:
 
 ```mermaid
 sequenceDiagram
@@ -60,18 +72,22 @@ sequenceDiagram
     Lib->>API: POST …/suspend
     App->>Lib: wrap(query B)
     Note over Lib: suspend in flight → B waits
-    API-->>Lib: 200 OK
+    API-->>Lib: 200 OK, operation running
+    Lib->>API: GET …/operations/{id}
+    API-->>Lib: finished
     Lib->>PG: query B (wakes the compute)
     PG-->>Lib: rows
     Lib-->>App: rows
 ```
 
-The extra wait is at most one Neon API round trip, and only for a call that lands in
-exactly that window.
+The extra wait lasts until the compute has stopped, at most `timeoutMs` (10 s by
+default), and only for a call that lands in exactly that window. If the operation fails,
+the error goes to `onError`; if it takes longer than `timeoutMs`, the tracker stops
+waiting and lets calls through.
 
 ## Asking before suspending
 
-With [`shouldSuspend`](configuration.md#shouldsuspend) set, a scheduled suspend asks the
+With [`shouldSuspend`](reference/configuration.md#shouldsuspend) set, a scheduled suspend asks the
 hook first. While the hook runs, it counts as in flight: calls that start then wait for it,
 just as they would for a suspend on the wire. When it answers `true`, the suspend goes out
 only if no call is running and no new suspend was scheduled meanwhile; that check and the
@@ -88,13 +104,13 @@ A failed suspend should never fail your request, so:
 
 | Outcome | Retried? |
 | --- | --- |
-| Network error, DNS failure | ✅ |
-| Timeout (`timeoutMs`) | ✅ |
-| `408` Request Timeout | ✅ |
-| `423` Locked (another operation is running on the project) | ✅ |
-| `429` Too Many Requests (honors `Retry-After`) | ✅ |
-| `5xx` | ✅ |
-| `400`, `401`, `403`, `404`, … | ❌ fails immediately |
+| Network error, DNS failure | Yes |
+| Timeout (`timeoutMs`) | Yes |
+| `408` Request Timeout | Yes |
+| `423` Locked (another operation is running on the project) | Yes |
+| `429` Too Many Requests (honors `Retry-After`) | Yes |
+| `5xx` | Yes |
+| `400`, `401`, `403`, `404`, … | No, fails immediately |
 
 Delays grow as `minDelayMs × 2^(attempt − 1)`, capped at `maxDelayMs`.
 
@@ -102,7 +118,9 @@ Delays grow as `minDelayMs × 2^(attempt − 1)`, capped at `maxDelayMs`.
 
 - **No cross-process coordination.** Counting happens in memory, one process at a time.
   Two processes sharing a compute can suspend each other's queries. Coordinating them
-  would need shared state (Redis, a database row), which is out of scope.
+  would need shared state (Redis, a database row), which is out of scope. If one other
+  client shares the compute, `shouldSuspend` lets you check on it yourself; see
+  [sharing a compute](guides/sharing-a-compute.md).
 - **No connection management.** It doesn't open, close or warm connections. Waking up is
   Neon's normal behavior when your next query connects.
 - **No guarantee the compute was idle.** If something outside your app (a migration, a

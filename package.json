@@ -1,7 +1,7 @@
 {
   "name": "neon-auto-suspend",
   "version": "0.1.0",
-  "description": "Your Neon database is eepy 😴 Suspend the compute the moment your last query finishes, not five minutes later.",
+  "description": "Suspend a Neon compute the moment your last query finishes, instead of waiting five minutes for scale-to-zero.",
   "keywords": [
     "neon",
     "postgres",
@@ -14,8 +14,9 @@
     "database",
     "edge",
     "cost",
-    "eepy",
-    "sleepy"
+    "drizzle",
+    "prisma",
+    "pg"
   ],
   "license": "AGPL-3.0-only",
   "author": "MiranDaniel (https://github.com/MiranDaniel)",
@@ -35,6 +36,18 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./neon": {
+      "types": "./dist/neon.d.ts",
+      "default": "./dist/neon.js"
+    },
+    "./pg": {
+      "types": "./dist/pg.d.ts",
+      "default": "./dist/pg.js"
+    },
+    "./prisma": {
+      "types": "./dist/prisma.d.ts",
+      "default": "./dist/prisma.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -43,6 +56,14 @@
     "CHANGELOG.md"
   ],
   "sideEffects": false,
+  "peerDependencies": {
+    "@neondatabase/serverless": ">=1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@neondatabase/serverless": {
+      "optional": true
+    }
+  },
   "engines": {
     "node": ">=22"
   },
