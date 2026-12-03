@@ -120,6 +120,27 @@ test("wrapping twice with the same tracker doesn't double count", async () => {
   await db.settled();
 });
 
+test("a pre-1.0 neon() client without query() is rejected", () => {
+  const { db } = setup();
+  const legacy = Object.assign((_strings: TemplateStringsArray) => Promise.resolve([]), {
+    transaction: async () => [],
+  });
+  assert.throws(() => trackNeon(legacy as never, db), /@neondatabase\/serverless 1\.0 or later/);
+});
+
+test("a query object without execute() fails loudly instead of going untracked", () => {
+  const { db } = setup();
+  const plain = Promise.resolve([]); // like 0.10.x: a thenable with no execute()
+  const sql = Object.assign((_strings: TemplateStringsArray) => plain, {
+    query: (_text: string) => plain,
+    unsafe: (raw: string) => raw,
+    transaction: async () => [],
+  });
+  const tracked = trackNeon(sql, db);
+  assert.throws(() => tracked`SELECT 1`, /@neondatabase\/serverless 1\.0 or later/);
+  assert.throws(() => tracked.query("SELECT 1"), /@neondatabase\/serverless 1\.0 or later/);
+});
+
 test("unsafe() passes through", () => {
   const { db } = setup();
   const { sql } = fakeNeon(() => db.inFlight);

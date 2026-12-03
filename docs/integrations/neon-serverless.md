@@ -12,6 +12,9 @@ query it runs is tracked. You keep writing queries exactly as before.
 npm install neon-auto-suspend @neondatabase/serverless
 ```
 
+`trackNeon()` needs `@neondatabase/serverless` 1.0 or later, and throws a `TypeError`
+with older versions. On an older driver, wrap queries in `db.wrap()` instead.
+
 ## Set up
 
 ```ts

@@ -33,14 +33,15 @@ const TRACKER = Symbol("neon-auto-suspend");
  */
 export function trackNeon<T extends NeonLike>(sql: T, db: AutoSuspend): T {
   if ((sql as { [TRACKER]?: AutoSuspend })[TRACKER] === db) return sql;
+  // Drivers before 1.0 have no `query()` and return plain thenables that can't be tracked.
+  if (typeof (sql as Partial<NeonLike>).query !== "function") throw unsupported();
 
   // The driver's query objects run `this.execute(queryData, opts)` when awaited.
   const track = <Q>(query: Q): Q => {
     const target = query as { execute?: (...args: unknown[]) => Promise<unknown> };
     const execute = target.execute;
-    if (typeof execute === "function") {
-      target.execute = (...args) => db.wrap(() => execute.apply(query, args));
-    }
+    if (typeof execute !== "function") throw unsupported();
+    target.execute = (...args) => db.wrap(() => execute.apply(query, args));
     return query;
   };
 
@@ -52,4 +53,10 @@ export function trackNeon<T extends NeonLike>(sql: T, db: AutoSuspend): T {
     transaction: (...args: [queries: any, opts?: any]) => db.wrap(() => client.transaction(...args)),
     [TRACKER]: db,
   }) as unknown as T;
+}
+
+function unsupported(): TypeError {
+  return new TypeError(
+    "[neon-auto-suspend] trackNeon() needs @neondatabase/serverless 1.0 or later; with older drivers, wrap queries in db.wrap()",
+  );
 }

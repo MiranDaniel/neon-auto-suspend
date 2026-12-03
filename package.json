@@ -56,6 +56,14 @@
     "CHANGELOG.md"
   ],
   "sideEffects": false,
+  "peerDependencies": {
+    "@neondatabase/serverless": ">=1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@neondatabase/serverless": {
+      "optional": true
+    }
+  },
   "engines": {
     "node": ">=22"
   },
