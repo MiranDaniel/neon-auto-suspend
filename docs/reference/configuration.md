@@ -1,10 +1,8 @@
 # Configuration
 
-[← Back to README](../README.md) · [API](api.md) · [Recipes](recipes.md) · [How it works](how-it-works.md) · [Production](production.md)
+[Docs](../README.md) › Reference › Configuration
 
-Tune your database's bedtime routine. 🛏️
-
-`autoSuspend(options?)` (or its alias `eepy()`) takes one optional object. Anything you leave out comes from
+`autoSuspend(options?)` takes one optional object. Anything you leave out comes from
 environment variables, so in most apps the whole setup is:
 
 ```ts
@@ -184,7 +182,7 @@ const db = autoSuspend({
 - **Manual `suspend()` calls don't ask it.**
 - **It narrows the race, it doesn't close it.** A client that starts between the hook's
   answer and the suspend can still lose its connection. See
-  [sharing a compute](production.md#sharing-a-compute-with-another-client).
+  [sharing a compute](../guides/sharing-a-compute.md#when-one-other-client-shares-the-compute).
 
 ---
 
@@ -290,6 +288,20 @@ Logs lifecycle events: scheduling, suspending, retries, waiting for an in-flight
 autoSuspend({ debug: true });                          // console.debug("[neon-auto-suspend] …")
 autoSuspend({ debug: (m) => logger.debug(m) });         // your logger
 ```
+
+A typical run, with `delayMs: 2000`:
+
+```
+[neon-auto-suspend] watching ep-cool-darkness-123456 (project lucky-art-123456), suspend delay 2000 ms
+[neon-auto-suspend] suspend scheduled in 2000 ms
+[neon-auto-suspend] suspending ep-cool-darkness-123456
+[neon-auto-suspend] attempt 1 failed (Neon API responded 423 Locked); retrying in 250 ms
+[neon-auto-suspend] ep-cool-darkness-123456 suspended (… ms, 2 attempts)
+```
+
+Other messages: `waiting for the in-flight suspend` when a call starts while a suspend is
+on the wire, `scheduled suspend cancelled` after `db.cancel()`, and
+`shouldSuspend returned false; skipping this suspend` when the hook says no.
 
 ---
 

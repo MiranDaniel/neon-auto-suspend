@@ -1,10 +1,14 @@
 # API reference
 
-[← Back to README](../README.md) · [Configuration](configuration.md) · [Recipes](recipes.md) · [How it works](how-it-works.md) · [Production](production.md)
+[Docs](../README.md) › Reference › API
 
 ```ts
-import { autoSuspend, eepy, parseEndpointId, NeonSuspendError } from "neon-auto-suspend";
+import { autoSuspend, parseEndpointId, NeonSuspendError } from "neon-auto-suspend";
 import type { AutoSuspend, AutoSuspendOptions, SuspendInfo, RetryOptions, Env } from "neon-auto-suspend";
+
+import { trackNeon } from "neon-auto-suspend/neon";
+import { trackPool } from "neon-auto-suspend/pg";
+import { autoSuspendExtension } from "neon-auto-suspend/prisma";
 ```
 
 The package is ESM-only and ships its own TypeScript types with source maps.
@@ -22,10 +26,6 @@ reuse it everywhere: it can only count the calls it sees. All options are descri
 [configuration.md](configuration.md).
 
 Throws a `TypeError` right away if the configuration is incomplete or invalid.
-
-### `eepy(options?)`
-
-The same function under a sleepier name. `eepy === autoSuspend`. 😴
 
 ---
 
@@ -158,6 +158,48 @@ parseEndpointId("postgresql://u:p@ep-cool-darkness-123456-pooler.us-east-2.aws.n
 parseEndpointId("postgres://localhost:5432/dev");
 // → undefined
 ```
+
+---
+
+## Driver helpers
+
+Each helper takes a tracker and routes a database client through it. None of them imports
+the driver, so they add no dependencies.
+
+### `trackNeon(sql, db)`
+
+```ts
+import { trackNeon } from "neon-auto-suspend/neon";
+function trackNeon<T extends NeonLike>(sql: T, db: AutoSuspend): T;
+```
+
+Returns a `neon()` client from `@neondatabase/serverless` whose queries are tracked:
+each query counts from when it runs until it returns, and `sql.transaction()` counts as
+one call. Queries stay lazy and can still be passed to `transaction()`. Passing a client
+that is already tracked by the same tracker returns it unchanged. See
+[Neon serverless driver](../integrations/neon-serverless.md).
+
+### `trackPool(pool, db)`
+
+```ts
+import { trackPool } from "neon-auto-suspend/pg";
+function trackPool<T extends PoolLike>(pool: T, db: AutoSuspend): T;
+```
+
+Tracks a `pg.Pool` or a `Pool` from `@neondatabase/serverless`, in place, and returns
+the same object. `pool.query()` counts while it runs, and a client from `pool.connect()`
+counts until `client.release()`. Callback-style calls and cursors or streams pass through
+untracked. See [node-postgres](../integrations/node-postgres.md).
+
+### `autoSuspendExtension(db)`
+
+```ts
+import { autoSuspendExtension } from "neon-auto-suspend/prisma";
+function autoSuspendExtension(db: AutoSuspend): AutoSuspendPrismaExtension;
+```
+
+A Prisma Client extension for `prisma.$extends()` that runs every operation inside
+`db.wrap()`. See [Prisma](../integrations/prisma.md).
 
 ---
 
