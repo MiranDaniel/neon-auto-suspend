@@ -189,7 +189,8 @@ function trackPool<T extends PoolLike>(pool: T, db: AutoSuspend): T;
 Tracks a `pg.Pool` or a `Pool` from `@neondatabase/serverless`, in place, and returns
 the same object. `pool.query()` counts while it runs, and a client from `pool.connect()`
 counts until `client.release()`. Callback-style calls and cursors or streams pass through
-untracked. See [node-postgres](../integrations/node-postgres.md).
+untracked. Throws a `TypeError` for a standalone `Client`. See
+[node-postgres](../integrations/node-postgres.md).
 
 ### `autoSuspendExtension(db)`
 

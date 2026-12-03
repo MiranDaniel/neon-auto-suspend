@@ -74,8 +74,9 @@ try {
 Always release the client. One that is never released keeps the tracker busy, so the
 library never suspends the compute.
 
-`trackPool()` is for pools. A standalone `new pg.Client()` has no `release()`, so passing
-one tracks only its `connect()`. Wrap a standalone client's work in `db.wrap()`, or call
+`trackPool()` only accepts pools, and throws a `TypeError` for a standalone
+`new pg.Client()`: tracking a client's queries one by one would let a suspend close its
+only connection between them. Wrap a standalone client's work in `db.wrap()`, or call
 `db.begin()` before `client.connect()` and the returned `release` after `client.end()`.
 
 ## Cursors and streams

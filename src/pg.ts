@@ -39,6 +39,13 @@ const TRACKER = Symbol("neon-auto-suspend");
 export function trackPool<T extends PoolLike>(pool: T, db: AutoSuspend): T {
   const target: PoolLike & { [TRACKER]?: AutoSuspend } = pool;
   if (target[TRACKER] === db) return pool;
+  // pg-pool (pg.Pool and the Neon Pool) exposes totalCount; a standalone Client doesn't.
+  // Tracking a Client's queries one by one would let a suspend close its only connection.
+  if (!("totalCount" in target)) {
+    throw new TypeError(
+      "[neon-auto-suspend] trackPool() expects a pool (pg.Pool or the Neon Pool), not a standalone Client; wrap a client's work in db.wrap() instead",
+    );
+  }
 
   const query = target.query;
   const connect = target.connect;

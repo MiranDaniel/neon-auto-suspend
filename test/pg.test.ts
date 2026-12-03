@@ -26,6 +26,7 @@ class FakePool {
   releases: unknown[][] = [];
   failQuery = false;
   failConnect = false;
+  totalCount = 0; // pg-pool exposes this; standalone clients don't
   probe: () => number;
   constructor(probe: () => number) {
     this.probe = probe;
@@ -151,16 +152,21 @@ test("submittables such as cursors pass through untracked", () => {
   assert.equal(db.inFlight, 0);
 });
 
-test("a standalone client's connect() is tracked only while it connects", async () => {
-  // Neon's Client.connect() resolves undefined; pg's Client.connect() resolves a client with no release().
-  for (const resolved of [undefined, { query() {} }]) {
-    const { db, calls } = setup();
-    const client = trackPool({ query: async () => ({ rows: [] }), connect: async () => resolved }, db);
-    assert.equal(await client.connect(), resolved);
-    assert.equal(db.inFlight, 0);
-    await db.settled();
-    assert.equal(calls.length, 1);
-  }
+test("a standalone client is rejected and left unpatched", () => {
+  const { db } = setup();
+  const query = async () => ({ rows: [] });
+  const client = { query, connect: async () => undefined };
+  assert.throws(() => trackPool(client, db), /trackPool\(\) expects a pool/);
+  assert.equal(client.query, query);
+});
+
+test("a checkout without release() ends tracking right away", async () => {
+  const { db, calls } = setup();
+  const pool = trackPool({ totalCount: 0, query: async () => ({ rows: [] }), connect: async () => undefined }, db);
+  assert.equal(await pool.connect(), undefined);
+  assert.equal(db.inFlight, 0);
+  await db.settled();
+  assert.equal(calls.length, 1);
 });
 
 test("the same pool object is returned, so instanceof still works", () => {
