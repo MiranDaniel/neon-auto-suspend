@@ -44,6 +44,10 @@
       "types": "./dist/pg.d.ts",
       "default": "./dist/pg.js"
     },
+    "./prisma": {
+      "types": "./dist/prisma.d.ts",
+      "default": "./dist/prisma.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
