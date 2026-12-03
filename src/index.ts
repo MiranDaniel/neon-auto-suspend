@@ -295,13 +295,16 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
 
   // Asks shouldSuspend. While it runs it counts as in flight, so begin() waits for it.
   async function approved(hook: () => boolean | Promise<boolean>): Promise<boolean> {
-    const answer = (async () => hook())();
-    const tracked: Promise<void> = answer
-      .then(noop, noop)
-      .finally(() => {
-        if (inflight === tracked) inflight = undefined;
-      });
+    // Count the hook as in flight before it runs, so a call that starts inside it waits like
+    // any other instead of rescheduling the suspend on every tick.
+    let open!: () => void;
+    const tracked = new Promise<void>((resolve) => (open = resolve));
     inflight = tracked;
+    const answer = (async () => hook())();
+    answer.then(noop, noop).finally(() => {
+      if (inflight === tracked) inflight = undefined;
+      open();
+    });
     try {
       if (await answer) return true;
       log?.("shouldSuspend returned false; skipping this suspend");

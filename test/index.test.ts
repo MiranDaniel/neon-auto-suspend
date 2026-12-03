@@ -306,6 +306,26 @@ describe("shouldSuspend", () => {
     assert.equal(calls.length, 1);
   });
 
+  test("a tracked call made inside the hook waits instead of re-asking it forever", async () => {
+    let asked = 0;
+    let misbehave = true;
+    const { db, calls } = setup({
+      shouldSuspend: () => {
+        asked++;
+        if (!misbehave) return false;
+        return db.wrap(() => 1).then(() => true); // misuse: a tracked call inside the hook
+      },
+    });
+    try {
+      await db.wrap(() => 1);
+      await sleep(50);
+      assert.equal(asked, 1, "the hook must not be asked again on every tick");
+      assert.equal(calls.length, 0);
+    } finally {
+      misbehave = false; // ends the loop if there is one, so the test process can exit
+    }
+  });
+
   test("a manual suspend() ignores the hook", async () => {
     let asked = 0;
     const { db, calls } = setup({
