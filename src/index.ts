@@ -59,9 +59,20 @@ export interface AutoSuspendOptions {
   apiUrl?: string;
   /** `fetch` implementation. Default `globalThis.fetch`. */
   fetch?: typeof fetch;
+  /**
+   * Asked just before a scheduled suspend is sent. Return `false` to skip this one, for
+   * example while another client is using the same compute; the next tracked call that ends
+   * schedules a new suspend. Calls that start while it runs wait for it, so keep it fast.
+   * If it throws, the suspend is skipped and the error goes to {@link onError}.
+   * Manual {@link AutoSuspend.suspend} calls don't ask.
+   */
+  shouldSuspend?: () => boolean | Promise<boolean>;
   /** Called after every successful suspend. */
   onSuspend?: (info: SuspendInfo) => void;
-  /** Called when an automatic suspend fails for good. Default: `console.warn`. Never thrown into your calls. */
+  /**
+   * Called when an automatic suspend fails for good, or when {@link shouldSuspend} throws.
+   * Default: `console.warn`. Never thrown into your calls.
+   */
   onError?: (error: NeonSuspendError) => void;
   /** `true` logs lifecycle events with `console.debug`; a function receives them instead. */
   debug?: boolean | ((message: string) => void);
@@ -94,20 +105,23 @@ export interface AutoSuspend {
   readonly inFlight: number;
 }
 
-/** Why a suspend failed. `status` is unset for network errors and timeouts. */
+/**
+ * Why a suspend failed. `status` is unset for network errors and timeouts.
+ * When {@link AutoSuspendOptions.shouldSuspend} throws, `attempts` is `0` and `cause` holds what it threw.
+ */
 export class NeonSuspendError extends Error {
   /** HTTP status from the Neon API, if it answered. */
   readonly status: number | undefined;
   /** Response body from the Neon API, if it answered. */
   readonly body: string | undefined;
-  /** How many attempts were made before giving up. */
+  /** How many API attempts were made before giving up; `0` if none was made. */
   readonly attempts: number;
-  /** Whether the failure was transient (network, timeout, 408, 423, 429 or 5xx). */
+  /** Whether the API failure was transient (network, timeout, 408, 423, 429 or 5xx). */
   readonly retryable: boolean;
 
   constructor(
     message: string,
-    details: { status?: number; body?: string; attempts: number; cause?: unknown },
+    details: { status?: number; body?: string; attempts: number; cause?: unknown; retryable?: boolean },
   ) {
     super(message, { cause: details.cause });
     this.name = "NeonSuspendError";
@@ -115,11 +129,12 @@ export class NeonSuspendError extends Error {
     this.body = details.body;
     this.attempts = details.attempts;
     this.retryable =
-      details.status === undefined ||
-      details.status === 408 ||
-      details.status === 423 ||
-      details.status === 429 ||
-      details.status >= 500;
+      details.retryable ??
+      (details.status === undefined ||
+        details.status === 408 ||
+        details.status === 423 ||
+        details.status === 429 ||
+        details.status >= 500);
   }
 }
 
@@ -170,6 +185,7 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
   const minDelayMs = retry.minDelayMs ?? 250;
   const maxDelayMs = retry.maxDelayMs ?? 4_000;
   const doFetch = options.fetch ?? globalThis.fetch;
+  const shouldSuspend = options.shouldSuspend;
   const onSuspend = options.onSuspend;
   const onError = options.onError ?? ((error) => console.warn(`${TAG} couldn't tuck the compute in: ${error.message}`));
   const log =
@@ -185,6 +201,9 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
   assertNumber("retry.maxDelayMs", maxDelayMs, 0);
   if (!Number.isInteger(maxAttempts) || maxAttempts < 1) {
     throw new TypeError(`${TAG} retry.attempts must be an integer ≥ 1, got ${maxAttempts}`);
+  }
+  if (shouldSuspend !== undefined && typeof shouldSuspend !== "function") {
+    throw new TypeError(`${TAG} shouldSuspend must be a function, got ${typeof shouldSuspend}`);
   }
 
   let endpointId = options.endpointId;
@@ -216,8 +235,10 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
   let timer: ReturnType<typeof setTimeout> | undefined;
   // Settles when the next scheduled suspend finishes; survives the timer being re-armed.
   let pending: { promise: Promise<void>; resolve: () => void } | undefined;
-  // The suspend currently on the wire. Never rejects.
+  // The suspend on the wire, or the shouldSuspend hook being asked. begin() waits for it. Never rejects.
   let inflight: Promise<void> | undefined;
+  // Settles when the scheduled suspend that is firing right now finishes or is skipped.
+  let firing: Promise<void> | undefined;
 
   log?.(
     enabled
@@ -272,12 +293,48 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
     return request;
   }
 
+  // Asks shouldSuspend. While it runs it counts as in flight, so begin() waits for it.
+  async function approved(hook: () => boolean | Promise<boolean>): Promise<boolean> {
+    const answer = (async () => hook())();
+    const tracked: Promise<void> = answer
+      .then(noop, noop)
+      .finally(() => {
+        if (inflight === tracked) inflight = undefined;
+      });
+    inflight = tracked;
+    try {
+      if (await answer) return true;
+      log?.("shouldSuspend returned false; skipping this suspend");
+      return false;
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : String(cause);
+      log?.(`shouldSuspend threw (${reason}); skipping this suspend`);
+      const error = new NeonSuspendError(`shouldSuspend threw: ${reason}`, { attempts: 0, cause, retryable: false });
+      safely(() => onError(error));
+      return false;
+    }
+  }
+
   async function fire(): Promise<void> {
     timer = undefined;
     const done = pending;
     pending = undefined;
-    await suspend().catch((error: NeonSuspendError) => safely(() => onError(error)));
-    done?.resolve();
+    const current = done?.promise;
+    firing = current;
+    try {
+      if (shouldSuspend) {
+        if (!(await approved(shouldSuspend))) return;
+        // Checked in the same tick as the API call below, so nothing can start in between.
+        if (running > 0 || timer) {
+          log?.("a call started while shouldSuspend ran; skipping this suspend");
+          return;
+        }
+      }
+      await suspend().catch((error: NeonSuspendError) => safely(() => onError(error)));
+    } finally {
+      if (firing === current) firing = undefined;
+      done?.resolve();
+    }
   }
 
   function schedule(): void {
@@ -329,12 +386,12 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
     clearTimer();
     pending?.resolve();
     pending = undefined;
-    log?.("⏰ bedtime cancelled");
+    log?.("bedtime cancelled");
     return true;
   }
 
   async function settled(): Promise<void> {
-    await Promise.all([pending?.promise, inflight]);
+    await Promise.all([pending?.promise, firing, inflight]);
   }
 
   return {
@@ -384,6 +441,8 @@ function safely(callback: () => void): void {
     console.error(`${TAG} a callback threw:`, error);
   }
 }
+
+function noop(): void {}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

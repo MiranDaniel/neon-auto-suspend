@@ -68,6 +68,8 @@ Neon's own scale-to-zero stays in place as the safety net.
 | `401` / `403` (bad or revoked API key) | Calls `onError` right away; retrying won't help. | None. |
 | A query arrives while a suspend is in flight | Holds the query until the suspend finishes, then lets it wake the compute. | At most one extra API round trip. |
 | Process crashes or is killed before suspending | Nothing is sent. | None; scale-to-zero suspends the compute later. |
+| `shouldSuspend` returns `false` | Skips that suspend; the next call that ends schedules another. | None. |
+| `shouldSuspend` throws | Skips that suspend and calls `onError`. | None. |
 | A `begin()` is never released | The compute is never suspended by the library. | None; scale-to-zero suspends the compute later. |
 | Another process uses the same compute | The suspend drops that process's connections. | **Its queries fail.** See [topologies](#deployment-topologies). |
 
@@ -135,6 +137,28 @@ other processes, so:
 - ❌ **Many instances, one compute.** Instance A can suspend the compute while instance B is
   mid-query. Coordinating them would need shared state, such as Redis or a database row, which
   is out of scope. Use plain scale-to-zero there.
+
+### Sharing a compute with another client
+
+Sometimes one other client shares the compute and you know when it's busy: a Neon Function
+cron, a nightly import, a worker that records its runs. Then
+[`shouldSuspend`](configuration.md#shouldsuspend) lets the app check before each suspend
+and skip it while the other client is working:
+
+```ts
+const db = autoSuspend({
+  delayMs: 2_000,
+  shouldSuspend: async () => {
+    const [{ busy }] = await sql`
+      SELECT exists(SELECT 1 FROM cron_runs WHERE finished_at IS NULL) AS busy`;
+    return !busy;
+  },
+});
+```
+
+This narrows the window but doesn't close it. If the other client starts between the
+hook's answer and the suspend, its connection can still drop, so it should retry its first
+query or its whole run. Scale-to-zero stays the safety net either way.
 
 ## Production checklist
 

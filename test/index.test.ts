@@ -238,6 +238,120 @@ describe("failures and retries", () => {
   });
 });
 
+describe("shouldSuspend", () => {
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((r) => (resolve = r));
+    return { promise, resolve };
+  }
+
+  test("false skips the suspend quietly and settles", async () => {
+    const errors: unknown[] = [];
+    const lines: string[] = [];
+    let asked = 0;
+    const { db, calls } = setup({
+      shouldSuspend: () => {
+        asked++;
+        return false;
+      },
+      onError: (e) => errors.push(e),
+      debug: (m) => lines.push(m),
+    });
+    await db.wrap(() => 1);
+    await db.settled();
+    assert.equal(asked, 1);
+    assert.equal(calls.length, 0);
+    assert.equal(errors.length, 0);
+    assert.ok(lines.some((l) => l.includes("shouldSuspend returned false")));
+  });
+
+  test("the next call that ends schedules a new suspend", async () => {
+    const answers = [false, true];
+    const { db, calls } = setup({ shouldSuspend: async () => answers.shift()! });
+    await db.wrap(() => 1);
+    await db.settled();
+    assert.equal(calls.length, 0);
+    await db.wrap(() => 2);
+    await db.settled();
+    assert.equal(calls.length, 1);
+  });
+
+  test("a throwing hook skips the suspend and goes to onError", async () => {
+    const hooks = [
+      () => {
+        throw new Error("lookup failed");
+      },
+      () => Promise.reject(new Error("lookup failed")),
+    ];
+    for (const hook of hooks) {
+      const errors: NeonSuspendError[] = [];
+      const { db, calls } = setup({ shouldSuspend: hook, onError: (e) => errors.push(e) });
+      await db.wrap(() => 1);
+      await db.settled();
+      assert.equal(calls.length, 0);
+      assert.equal(errors.length, 1);
+      assert.ok(errors[0] instanceof NeonSuspendError);
+      assert.match(errors[0].message, /shouldSuspend threw: lookup failed/);
+      assert.equal(errors[0].attempts, 0);
+      assert.equal(errors[0].retryable, false);
+      assert.equal((errors[0].cause as Error).message, "lookup failed");
+    }
+  });
+
+  test("a call that starts while the hook runs waits for it, and that suspend is skipped", async () => {
+    const first = deferred<boolean>();
+    let asked = 0;
+    const order: string[] = [];
+    const { db, calls } = setup({ shouldSuspend: () => (++asked === 1 ? first.promise : true) }, () => {
+      order.push(`suspend with ${db.inFlight} running`);
+      return new Response("{}");
+    });
+    await db.wrap(() => order.push("first"));
+    await sleep(5); // the timer fires and the hook is asked
+    assert.equal(asked, 1);
+    let started = false;
+    const second = db.wrap(() => {
+      started = true;
+      order.push("second");
+    });
+    await sleep(5);
+    assert.equal(started, false, "must wait for the hook");
+    first.resolve(true);
+    await second;
+    await db.settled();
+    assert.deepEqual(order, ["first", "second", "suspend with 0 running"]);
+    assert.equal(calls.length, 1);
+    assert.equal(asked, 2);
+  });
+
+  test("settled() waits for the hook and the suspend after it", async () => {
+    const answer = deferred<boolean>();
+    const { db, calls } = setup({ shouldSuspend: () => answer.promise });
+    await db.wrap(() => 1);
+    await sleep(5);
+    let done = false;
+    const settled = db.settled().then(() => (done = true));
+    await sleep(5);
+    assert.equal(done, false);
+    answer.resolve(true);
+    await settled;
+    assert.equal(calls.length, 1);
+  });
+
+  test("a manual suspend() ignores the hook", async () => {
+    let asked = 0;
+    const { db, calls } = setup({
+      shouldSuspend: () => {
+        asked++;
+        return false;
+      },
+    });
+    await db.suspend();
+    assert.equal(asked, 0);
+    assert.equal(calls.length, 1);
+  });
+});
+
 test("eepy is autoSuspend", () => {
   assert.equal(eepy, autoSuspend);
 });
@@ -303,6 +417,10 @@ describe("configuration", () => {
     assert.throws(() => setup({ delayMs: -1 }), /delayMs/);
     assert.throws(() => setup({ timeoutMs: 0 }), /timeoutMs/);
     assert.throws(() => setup({ retry: { attempts: 0 } }), /retry.attempts/);
+  });
+
+  test("rejects a shouldSuspend that isn't a function", () => {
+    assert.throws(() => setup({ shouldSuspend: true as never }), /shouldSuspend must be a function/);
   });
 
   test("enabled: false needs no config and never calls the API", async () => {

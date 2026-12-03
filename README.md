@@ -74,6 +74,13 @@ npm install neon-auto-suspend
 
 <sub>pnpm, yarn and bun work too.</sub>
 
+To run a commit that isn't on npm yet, install it from GitHub, pinned to the commit. The
+`prepare` script builds `dist/` during the install:
+
+```sh
+npm install github:MiranDaniel/neon-auto-suspend#<commit-sha>
+```
+
 ## Quick start
 
 **1. Tell it where your database sleeps.**
@@ -160,6 +167,7 @@ The tuning advice and how to measure it are in the **[production guide](docs/pro
 | API key revoked (`401`/`403`) | `onError` right away | Unaffected |
 | Query arrives mid-suspend | Waits for the suspend, then wakes the compute | At most one extra API round trip |
 | Process crashes before suspending | Nothing is sent; scale-to-zero suspends later | Unaffected |
+| `shouldSuspend` says no, or throws | That suspend is skipped (a throw goes to `onError`); the next call reschedules | Unaffected |
 | Another process shares the compute | Its connections drop on suspend | **Fails.** See below |
 
 ## Deployment topologies
@@ -172,7 +180,9 @@ The tuning advice and how to measure it are in the **[production guide](docs/pro
 > **The tracker only sees queries in its own process.** If several instances (Lambdas,
 > containers, a worker plus a web server) share one compute, instance A can suspend it while
 > instance B is mid-query. Give each instance its own compute, or keep that service on plain
-> scale-to-zero.
+> scale-to-zero. If you can tell when the other client is busy, `shouldSuspend` can veto a
+> suspend while it is; see [sharing a compute](docs/production.md#sharing-a-compute-with-another-client).
+> It narrows the window, it doesn't close it.
 
 ## Production checklist
 
@@ -200,6 +210,7 @@ const db = autoSuspend({
   enabled: process.env.NODE_ENV === "production",
   timeoutMs: 10_000,
   retry: { attempts: 3, minDelayMs: 250, maxDelayMs: 4_000 },
+  shouldSuspend: async () => !(await cronIsRunning()), // veto while another client is busy
   onSuspend: ({ durationMs }) => metrics.timing("neon.suspend", durationMs),
   onError: (error) => logger.warn(error),
   debug: true,
@@ -219,8 +230,9 @@ const db = autoSuspend({
 | `retry` | `3` attempts, `250`–`4000` ms | – | Backoff for transient failures, or `false`. |
 | `apiUrl` | Neon API v2 | – | API base URL, for proxies or mocks. |
 | `fetch` | `globalThis.fetch` | – | Custom `fetch`. |
+| `shouldSuspend` | – | – | Asked before each scheduled suspend; `false` skips it. |
 | `onSuspend` | – | – | Called after each successful suspend. |
-| `onError` | `console.warn` | – | Called when an automatic suspend fails for good. |
+| `onError` | `console.warn` | – | Called when an automatic suspend fails for good, or `shouldSuspend` throws. |
 | `debug` | `false` | – | Log the bedtime routine to `console.debug` or your own logger. |
 
 The full reference, with resolution order and validation, is in **[docs/configuration.md](docs/configuration.md)**.

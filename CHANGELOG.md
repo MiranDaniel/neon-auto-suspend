@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `shouldSuspend` option: asked just before each scheduled suspend; return `false` to skip
+  it, for example while another client is using the compute. Calls that start while it
+  runs wait for it, a throw goes to `onError`, and manual `suspend()` calls don't ask it.
+- `prepare` script, so `npm install github:MiranDaniel/neon-auto-suspend#<commit-sha>`
+  builds `dist/` during the install.
+
 ## [0.1.0]
 
 ### Added

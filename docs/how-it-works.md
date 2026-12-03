@@ -69,6 +69,15 @@ sequenceDiagram
 The extra wait is at most one Neon API round trip, and only for a call that lands in
 exactly that window.
 
+## Asking before suspending
+
+With [`shouldSuspend`](configuration.md#shouldsuspend) set, a scheduled suspend asks the
+hook first. While the hook runs, it counts as in flight: calls that start then wait for it,
+just as they would for a suspend on the wire. When it answers `true`, the suspend goes out
+only if no call is running and no new suspend was scheduled meanwhile; that check and the
+API call happen in the same tick, so nothing can slip in between them. When it answers
+`false` or throws, nothing is sent, and the next call that ends schedules a new suspend.
+
 ## Failures and retries
 
 A failed suspend should never fail your request, so:

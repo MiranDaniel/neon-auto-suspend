@@ -14,7 +14,7 @@ const db = autoSuspend();
 ## Contents
 
 - [Connection](#connection): `apiKey`, `projectId`, `endpointId`, `connectionString`, `env`
-- [Behavior](#behavior): `delayMs`, `enabled`
+- [Behavior](#behavior): `delayMs`, `enabled`, `shouldSuspend`
 - [Network](#network): `timeoutMs`, `retry`, `apiUrl`, `fetch`
 - [Observability](#observability): `onSuspend`, `onError`, `debug`
 - [Environment variables](#environment-variables)
@@ -144,6 +144,48 @@ and tests:
 autoSuspend({ enabled: process.env.NODE_ENV === "production" });
 ```
 
+### `shouldSuspend`
+
+|  |  |
+| --- | --- |
+| Type | `() => boolean \| Promise<boolean>` |
+| Default | none: every scheduled suspend is sent |
+
+Asked when a scheduled suspend fires, just before the API call. Return `false` to skip
+that suspend: nothing is sent and `onError` isn't called. The next tracked call that ends
+schedules a new suspend, which asks again.
+
+Use it when something outside this process shares the compute and you can tell whether
+it's busy, such as a Neon Function cron that records its runs in a table:
+
+```ts
+import { neon } from "@neondatabase/serverless";
+import { autoSuspend } from "neon-auto-suspend";
+
+const sql = neon(process.env.DATABASE_URL!);
+
+const db = autoSuspend({
+  delayMs: 2_000,
+  shouldSuspend: async () => {
+    const [{ busy }] = await sql`
+      SELECT exists(SELECT 1 FROM cron_runs WHERE finished_at IS NULL) AS busy`;
+    return !busy;
+  },
+});
+```
+
+- **Calls that start while it runs wait for it**, the same way they wait for a suspend on
+  the wire, so keep it fast. If one starts anyway, this suspend is skipped and the next is
+  scheduled when that call ends.
+- **Don't call `wrap()` or `begin()` inside it.** They wait for the hook, so the hook would
+  never finish. Query the database directly, as above.
+- **If it throws or rejects**, the suspend is skipped and `onError` receives a
+  `NeonSuspendError` with `attempts: 0` and what was thrown as `cause`.
+- **Manual `suspend()` calls don't ask it.**
+- **It narrows the race, it doesn't close it.** A client that starts between the hook's
+  answer and the suspend can still lose its connection. See
+  [sharing a compute](production.md#sharing-a-compute-with-another-client).
+
 ---
 
 ## Network
@@ -222,7 +264,8 @@ autoSuspend({
 | Type | `(error: NeonSuspendError) => void` |
 | Default | logs with `console.warn` |
 
-Called when an **automatic** suspend fails after all retries. These errors never reach
+Called when an **automatic** suspend fails after all retries, or when
+[`shouldSuspend`](#shouldsuspend) throws. These errors never reach
 your `wrap()` calls, because a failed suspend shouldn't fail a request that already
 succeeded. Manual `suspend()` calls reject instead. See
 [`NeonSuspendError`](api.md#neonsuspenderror).
@@ -268,6 +311,7 @@ so mistakes show up at startup rather than at the first suspend:
 [neon-auto-suspend] missing projectId: pass options.projectId or set NEON_PROJECT_ID
 [neon-auto-suspend] delayMs must be a finite number ≥ 0, got -1
 [neon-auto-suspend] connectionString has no Neon endpoint host (expected ep-…)
+[neon-auto-suspend] shouldSuspend must be a function, got boolean
 ```
 
 With `enabled: false`, missing credentials are allowed.

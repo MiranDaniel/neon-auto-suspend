@@ -118,8 +118,9 @@ call to finish will schedule a new one.
 settled(): Promise<void>;
 ```
 
-Resolves when the scheduled suspend, if any, has been sent and answered, or has failed
-and been reported to `onError`. **Never rejects.** Resolves at once if nothing is pending.
+Resolves when the scheduled suspend, if any, has been sent and answered, skipped by
+`shouldSuspend`, or has failed and been reported to `onError`. **Never rejects.** Resolves
+at once if nothing is pending.
 
 On platforms that freeze or kill your function after the response, pass it to the
 platform's keep-alive hook:
@@ -167,9 +168,9 @@ class NeonSuspendError extends Error {
   readonly name: string;               // "NeonSuspendError"
   readonly status: number | undefined; // HTTP status, unset for network errors and timeouts
   readonly body: string | undefined;   // response body from the Neon API
-  readonly attempts: number;           // attempts made before giving up
-  readonly retryable: boolean;         // network/timeout/408/423/429/5xx
-  readonly cause?: unknown;            // the underlying fetch error, if any
+  readonly attempts: number;           // API attempts made; 0 when shouldSuspend threw
+  readonly retryable: boolean;         // network/timeout/408/423/429/5xx; false when shouldSuspend threw
+  readonly cause?: unknown;            // the underlying fetch error, or what shouldSuspend threw
 }
 ```
 
