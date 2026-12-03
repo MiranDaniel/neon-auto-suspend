@@ -14,7 +14,8 @@ All notable changes to this project are documented here. The format follows
   compute through the Neon API once the last one ends.
 - `wrap()`, `wrapFn()` and `begin()` for tracking calls, `suspend()` for a manual suspend,
   `cancel()` to drop a scheduled one, `settled()` for `waitUntil()` hosts, and `inFlight`.
-- Calls that start while a suspend is in flight wait for it to finish.
+- Calls that start while a suspend is in flight wait until the compute has stopped:
+  the tracker polls the suspend operation, for up to `timeoutMs`.
 - `shouldSuspend` option: asked just before each scheduled suspend; return `false` to skip
   it, for example while another client is using the compute.
 - Driver helpers, with no added dependencies:

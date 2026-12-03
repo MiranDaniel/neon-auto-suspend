@@ -198,7 +198,8 @@ const db = autoSuspend({
 | Default | `10000` |
 
 Timeout for each attempt at the suspend API, enforced with `AbortSignal.timeout`. A timeout
-counts as a transient failure and is retried.
+counts as a transient failure and is retried. It also caps how long the tracker waits for
+the suspend operation to finish after the API has accepted it.
 
 ### `retry`
 

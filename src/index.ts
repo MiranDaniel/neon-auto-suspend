@@ -139,6 +139,9 @@ export class NeonSuspendError extends Error {
 }
 
 const DEFAULT_API_URL = "https://console.neon.tech/api/v2";
+// Neon operation statuses: scheduling, running, cancelling are still in progress.
+const DONE = new Set(["finished", "skipped"]);
+const FAILED = new Set(["failed", "error", "cancelled"]);
 const TAG = "[neon-auto-suspend]";
 
 /**
@@ -227,9 +230,10 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
     if (typeof doFetch !== "function") throw new TypeError(`${TAG} no fetch available; pass options.fetch`);
   }
 
-  const url =
-    `${(options.apiUrl ?? DEFAULT_API_URL).replace(/\/+$/, "")}` +
-    `/projects/${encodeURIComponent(projectId ?? "")}/endpoints/${encodeURIComponent(endpointId ?? "")}/suspend`;
+  const projectUrl =
+    `${(options.apiUrl ?? DEFAULT_API_URL).replace(/\/+$/, "")}` + `/projects/${encodeURIComponent(projectId ?? "")}`;
+  const url = `${projectUrl}/endpoints/${encodeURIComponent(endpointId ?? "")}/suspend`;
+  const headers = { Authorization: `Bearer ${apiKey}`, Accept: "application/json" };
 
   let running = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -249,31 +253,77 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
   async function callApi(): Promise<SuspendInfo> {
     const started = Date.now();
     for (let attempt = 1; ; attempt++) {
-      let error: NeonSuspendError;
+      let error: NeonSuspendError | undefined;
       let retryAfterMs: number | undefined;
+      let accepted: string | undefined;
       try {
-        const res = await doFetch(url, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json" },
-          signal: AbortSignal.timeout(timeoutMs),
-        });
+        const res = await doFetch(url, { method: "POST", headers, signal: AbortSignal.timeout(timeoutMs) });
         const body = await res.text().catch(() => "");
-        if (res.ok) return { endpointId: endpointId!, durationMs: Date.now() - started, attempts: attempt };
-        const detail = body ? `: ${body.slice(0, 500)}` : "";
-        error = new NeonSuspendError(`Neon API responded ${res.status} ${res.statusText}`.trim() + detail, {
-          status: res.status,
-          body,
-          attempts: attempt,
-        });
-        retryAfterMs = parseRetryAfter(res.headers.get("retry-after"));
+        if (res.ok) {
+          accepted = body;
+        } else {
+          const detail = body ? `: ${body.slice(0, 500)}` : "";
+          error = new NeonSuspendError(`Neon API responded ${res.status} ${res.statusText}`.trim() + detail, {
+            status: res.status,
+            body,
+            attempts: attempt,
+          });
+          retryAfterMs = parseRetryAfter(res.headers.get("retry-after"));
+        }
       } catch (cause) {
         const reason = cause instanceof Error ? cause.message : String(cause);
         error = new NeonSuspendError(`Neon API request failed: ${reason}`, { attempts: attempt, cause });
       }
-      if (!error.retryable || attempt >= maxAttempts) throw error;
+      if (accepted !== undefined) {
+        await waitForOperations(accepted, attempt);
+        return { endpointId: endpointId!, durationMs: Date.now() - started, attempts: attempt };
+      }
+      if (!error || !error.retryable || attempt >= maxAttempts) throw error;
       const wait = Math.min(maxDelayMs, retryAfterMs ?? minDelayMs * 2 ** (attempt - 1));
       log?.(`attempt ${attempt} failed (${error.message}); retrying in ${wait} ms`);
       await sleep(wait);
+    }
+  }
+
+  // The suspend endpoint answers before the compute has stopped: it returns the operations it
+  // started. Poll those until they finish, so calls held back by the in-flight suspend don't
+  // reach a compute that is still shutting down. Gives up quietly after `timeoutMs`.
+  async function waitForOperations(body: string, attempts: number): Promise<void> {
+    let operations: { id?: unknown; status?: unknown }[] = [];
+    try {
+      const parsed = JSON.parse(body) as { operations?: unknown };
+      if (Array.isArray(parsed.operations)) operations = parsed.operations;
+    } catch {
+      return;
+    }
+    const deadline = Date.now() + timeoutMs;
+    for (const operation of operations) {
+      let status = operation.status;
+      const id = typeof operation.id === "string" ? operation.id : undefined;
+      for (let pause = 100; id && !DONE.has(String(status)); pause = Math.min(pause * 2, 1_000)) {
+        if (FAILED.has(String(status))) {
+          throw new NeonSuspendError(`suspend operation ${id} ended as ${status}`, { attempts, retryable: false });
+        }
+        const left = deadline - Date.now();
+        if (left <= 0) {
+          log?.(`suspend operation ${id} still ${status} after ${timeoutMs} ms; not waiting any longer`);
+          return;
+        }
+        await sleep(Math.min(pause, left));
+        try {
+          const res = await doFetch(`${projectUrl}/operations/${encodeURIComponent(id)}`, {
+            method: "GET",
+            headers,
+            signal: AbortSignal.timeout(timeoutMs),
+          });
+          if (!res.ok) throw new Error(`Neon API responded ${res.status}`);
+          status = ((await res.json()) as { operation?: { status?: unknown } }).operation?.status;
+        } catch (cause) {
+          const reason = cause instanceof Error ? cause.message : String(cause);
+          log?.(`couldn't check suspend operation ${id} (${reason}); not waiting any longer`);
+          return;
+        }
+      }
     }
   }
 

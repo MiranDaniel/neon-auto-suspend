@@ -108,6 +108,56 @@ describe("scheduling", () => {
   });
 });
 
+describe("waiting for the suspend operation", () => {
+  const running = () =>
+    new Response(JSON.stringify({ operations: [{ id: "op-1", action: "suspend_compute", status: "running" }] }));
+  const operation = (status: string) => new Response(JSON.stringify({ operation: { id: "op-1", status } }));
+
+  test("calls wait until the suspend operation has finished", async () => {
+    const order: string[] = [];
+    let polls = 0;
+    const { db, calls } = setup({}, ({ url }) => {
+      if (url.endsWith("/suspend")) return running();
+      polls++;
+      if (polls < 2) return operation("running");
+      order.push("operation finished");
+      return operation("finished");
+    });
+    await db.wrap(() => 1);
+    await sleep(5); // the POST has answered; the operation is still running
+    await db.wrap(() => order.push("second call"));
+    assert.deepEqual(order.slice(0, 2), ["operation finished", "second call"]);
+    assert.match(calls[1].url, /\/projects\/proj\/operations\/op-1$/);
+    assert.equal(calls[1].init.method, "GET");
+    await db.settled();
+  });
+
+  test("a suspend operation that fails is reported to onError", async () => {
+    const errors: NeonSuspendError[] = [];
+    const { db } = setup({ onError: (e) => errors.push(e) }, ({ url }) =>
+      url.endsWith("/suspend") ? running() : operation("failed"),
+    );
+    await db.wrap(() => 1);
+    await db.settled();
+    assert.equal(errors.length, 1);
+    assert.match(errors[0].message, /suspend operation op-1 ended as failed/);
+    assert.equal(errors[0].retryable, false);
+  });
+
+  test("stops waiting after timeoutMs and lets calls through", async () => {
+    const suspended: SuspendInfo[] = [];
+    const { db } = setup({ timeoutMs: 60, onSuspend: (i) => suspended.push(i) }, ({ url }) =>
+      url.endsWith("/suspend") ? running() : operation("running"),
+    );
+    const started = Date.now();
+    await db.wrap(() => 1);
+    await db.settled();
+    const elapsed = Date.now() - started;
+    assert.ok(elapsed >= 50 && elapsed < 1000, `waited ${elapsed} ms`);
+    assert.equal(suspended.length, 1);
+  });
+});
+
 describe("failures and retries", () => {
   const status = (code: number, text = "") => () => new Response(text, { status: code });
 

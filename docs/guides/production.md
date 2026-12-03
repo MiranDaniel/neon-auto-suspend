@@ -16,7 +16,8 @@ Neon's own scale-to-zero stays in place as the safety net.
 | `423 Locked` (another operation is running on the project) | Retries with backoff. | None. |
 | `429 Too Many Requests` | Retries after `Retry-After`, capped at `retry.maxDelayMs`. | None. |
 | `401` / `403` (bad or revoked API key) | Calls `onError` right away; retrying won't help. | None. |
-| A query arrives while a suspend is in flight | Holds the query until the suspend finishes, then lets it wake the compute. | At most one extra API round trip. |
+| A query arrives while a suspend is in flight | Holds the query until the compute has stopped (up to `timeoutMs`), then lets it wake the compute. | Waits for the suspend to finish. |
+| The suspend operation fails on Neon's side | Calls `onError`. | None. |
 | Process crashes or is killed before suspending | Nothing is sent. | None; scale-to-zero suspends the compute later. |
 | `shouldSuspend` returns `false` | Skips that suspend; the next call that ends schedules another. | None. |
 | `shouldSuspend` throws | Skips that suspend and calls `onError`. | None. |

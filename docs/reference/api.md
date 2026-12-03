@@ -96,8 +96,9 @@ suspend(): Promise<void>;
 ```
 
 Sends the suspend request **now**, whether or not calls are running. Running queries
-lose their connections. Retries per `retry`, calls `onSuspend` on success, and rejects
-with a [`NeonSuspendError`](#neonsuspenderror) on failure. `onError` is not called for
+lose their connections. Retries per `retry`, waits (up to `timeoutMs`) for the suspend
+operation to finish, calls `onSuspend` on success, and rejects with a
+[`NeonSuspendError`](#neonsuspenderror) on failure, including when the operation fails. `onError` is not called for
 manual suspends.
 
 With `enabled: false` it resolves at once without calling the API.

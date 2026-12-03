@@ -40,7 +40,8 @@ stateDiagram-v2
 3. **Scheduled.** The last call just ended and a `setTimeout(delayMs)` is armed. Any new
    call cancels it.
 4. **Suspending.** `POST /projects/{project_id}/endpoints/{endpoint_id}/suspend` is on
-   the wire, with retries if needed.
+   the wire, with retries if needed, followed by polling its operation until the compute
+   has stopped.
 
 Even with `delayMs: 0` the suspend goes through a timer, not a synchronous call. Code
 like `await db.wrap(a); await db.wrap(b);` starts `b` in a microtask, before the timer
@@ -50,7 +51,11 @@ fires, so two sequential queries share one suspend instead of fighting over the 
 
 What if a request arrives *while* the suspend request is in flight? The new query could
 connect to the compute just before it shuts down and lose its connection. So `wrap()` and
-`begin()` wait for the in-flight suspend to finish before running your code:
+`begin()` wait for the in-flight suspend to finish before running your code.
+
+The suspend endpoint answers before the compute has stopped, with the operation it
+started. The tracker polls that operation (`GET …/operations/{id}`) until it finishes, so
+the waiting call reaches a compute that is fully suspended and wakes it cleanly:
 
 ```mermaid
 sequenceDiagram
@@ -67,14 +72,18 @@ sequenceDiagram
     Lib->>API: POST …/suspend
     App->>Lib: wrap(query B)
     Note over Lib: suspend in flight → B waits
-    API-->>Lib: 200 OK
+    API-->>Lib: 200 OK, operation running
+    Lib->>API: GET …/operations/{id}
+    API-->>Lib: finished
     Lib->>PG: query B (wakes the compute)
     PG-->>Lib: rows
     Lib-->>App: rows
 ```
 
-The extra wait is at most one Neon API round trip, and only for a call that lands in
-exactly that window.
+The extra wait lasts until the compute has stopped, at most `timeoutMs` (10 s by
+default), and only for a call that lands in exactly that window. If the operation fails,
+the error goes to `onError`; if it takes longer than `timeoutMs`, the tracker stops
+waiting and lets calls through.
 
 ## Asking before suspending
 
