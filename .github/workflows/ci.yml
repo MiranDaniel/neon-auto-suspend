@@ -27,3 +27,23 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm pack --dry-run
+
+  examples:
+    name: Examples type-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci # `prepare` builds dist/, which the examples import
+      - name: Type-check every example
+        env:
+          DATABASE_URL: postgresql://user:password@localhost:5432/db # read by prisma generate, never connected to
+        run: |
+          for example in neon-http drizzle node-postgres prisma; do
+            echo "::group::$example"
+            (cd "examples/$example" && npm ci --no-audit --no-fund && npm run check)
+            echo "::endgroup::"
+          done
