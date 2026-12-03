@@ -84,7 +84,7 @@ const db = autoSuspend({ debug: true });
 [neon-auto-suspend] ep-cool-darkness-123456 suspended (… ms, 1 attempt)
 ```
 
-The compute shows as idle in the Neon Console right after.
+Once the suspend succeeds, the Neon Console shows the compute as idle.
 
 ## Next steps
 

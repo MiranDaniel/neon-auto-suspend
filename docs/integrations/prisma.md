@@ -61,8 +61,10 @@ await db.wrap(() =>
 );
 ```
 
-<!-- confirmed or replaced by the real-database run -->
+## Tested with
 
-## Verified with
-
-<!-- filled in by the real-database run -->
+Prisma 7.10.1 and `@prisma/adapter-neon` 7.10.1, on 2026-12-03, against a Neon database (Postgres 18, AWS us-east-1), by
+running the [example](../../examples/prisma): operations ran correctly through `autoSuspendExtension()`, and an interactive
+transaction wrapped in `db.wrap()` held off the suspend through a 2-second pause
+between its statements. The suspend request
+itself is covered by unit tests; this run didn't observe a real suspend.

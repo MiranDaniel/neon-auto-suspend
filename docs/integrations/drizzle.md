@@ -64,6 +64,8 @@ Each query counts on its own. To keep the compute awake across a multi-step oper
 that also does other async work, wrap it in `tracker.wrap(async () => { … })`, or raise
 `delayMs`. See [the Neon driver guide](neon-serverless.md#keeping-several-queries-together).
 
-## Verified with
+## Tested with
 
-<!-- filled in by the real-database run -->
+`drizzle-orm` 0.45.4 (`neon-http`) and `@neondatabase/serverless` 1.2.2, on 2026-12-03, against a Neon database (Postgres 18, AWS us-east-1), by
+running the [example](../../examples/drizzle): queries and `db.batch()` ran correctly through a client from `trackNeon()`. The suspend request
+itself is covered by unit tests; this run didn't observe a real suspend.

@@ -90,6 +90,9 @@ stream.on("close", release);
 Drizzle's `node-postgres` and `neon-serverless` drivers take the tracked pool; see
 [Drizzle](drizzle.md).
 
-## Verified with
+## Tested with
 
-<!-- filled in by the real-database run -->
+`pg` 8.23.1, on 2026-12-03, against a Neon database (Postgres 18, AWS us-east-1), by
+running the [example](../../examples/node-postgres): queries ran correctly through `trackPool()`, and a checked-out client held off the
+suspend through a 2-second pause inside its transaction. The suspend request
+itself is covered by unit tests; this run didn't observe a real suspend.

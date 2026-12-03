@@ -81,6 +81,8 @@ The driver's `Pool` and `Client` have the node-postgres API. Track them with
 Drizzle's `neon-http` driver accepts the tracked client directly; see
 [Drizzle](drizzle.md).
 
-## Verified with
+## Tested with
 
-<!-- filled in by the real-database run -->
+`@neondatabase/serverless` 1.2.2, on 2026-12-03, against a Neon database (Postgres 18, AWS us-east-1), by
+running the [example](../../examples/neon-http): queries and `sql.transaction()` ran correctly through `trackNeon()`. The suspend request
+itself is covered by unit tests; this run didn't observe a real suspend.
