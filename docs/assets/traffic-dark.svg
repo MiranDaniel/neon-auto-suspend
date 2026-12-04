@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 908 472" width="908" height="472" role="img" aria-labelledby="title desc">
+  <title id="title">Compute hours per month, by time between bursts</title>
+  <desc id="desc">A model from the measured run. With scale-to-zero alone, bursts closer than about five minutes keep the compute on all month (720 hours); at one burst every two hours it is 31 hours. With neon-auto-suspend it ranges from 16.8 hours to 0.14 hours.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#3d444d"/>
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#818cf8"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="907" height="471" rx="12" fill="#161b22" stroke="#30363d"/>
+  <g transform="translate(24 24)" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+    <text x="0" y="22" font-size="20" fill="#e6edf3" font-weight="650">Compute hours per month, by time between bursts</text>
+    <text x="0" y="48" font-size="14" fill="#b1bac4">Model from the measured run: 312 s of compute per burst with scale-to-zero, 1.4 s with neon-auto-suspend</text>
+    <rect x="92" y="104" width="257.6" height="260" fill="#262c36"/>
+    <text x="102" y="334" font-size="14" fill="#b1bac4">gaps under 5 min:</text>
+    <text x="102" y="352" font-size="14" fill="#b1bac4">never idle long enough</text>
+    <line x1="460" y1="76" x2="486" y2="76" stroke="#b1bac4" stroke-width="3"/>
+    <text x="494" y="81" font-size="16" fill="#e6edf3" font-weight="600">scale-to-zero alone</text>
+    <line x1="660" y1="76" x2="686" y2="76" stroke="#818cf8" stroke-width="3"/>
+    <text x="694" y="81" font-size="16" fill="#818cf8" font-weight="600">neon-auto-suspend</text>
+    <line x1="92" y1="364.0" x2="840" y2="364.0" stroke="#30363d"/>
+    <text x="82" y="369.0" font-size="14" fill="#b1bac4" text-anchor="end">0.1 h</text>
+    <line x1="92" y1="299.0" x2="840" y2="299.0" stroke="#30363d"/>
+    <text x="82" y="304.0" font-size="14" fill="#b1bac4" text-anchor="end">1 h</text>
+    <line x1="92" y1="234.0" x2="840" y2="234.0" stroke="#30363d"/>
+    <text x="82" y="239.0" font-size="14" fill="#b1bac4" text-anchor="end">10 h</text>
+    <line x1="92" y1="169.0" x2="840" y2="169.0" stroke="#30363d"/>
+    <text x="82" y="174.0" font-size="14" fill="#b1bac4" text-anchor="end">100 h</text>
+    <line x1="92" y1="104.0" x2="840" y2="104.0" stroke="#30363d"/>
+    <text x="82" y="109.0" font-size="14" fill="#b1bac4" text-anchor="end">1,000 h</text>
+    <line x1="92.0" y1="364" x2="92.0" y2="370" stroke="#3d444d"/>
+    <text x="92.0" y="390" font-size="14" fill="#b1bac4" text-anchor="middle">1 min</text>
+    <line x1="200.3" y1="364" x2="200.3" y2="370" stroke="#3d444d"/>
+    <text x="200.29764705924072" y="390" font-size="14" fill="#b1bac4" text-anchor="middle">2</text>
+    <line x1="343.5" y1="364" x2="343.5" y2="370" stroke="#3d444d"/>
+    <text x="343.45934931704676" y="390" font-size="14" fill="#b1bac4" text-anchor="middle">5</text>
+    <line x1="451.8" y1="364" x2="451.8" y2="370" stroke="#3d444d"/>
+    <text x="451.75699637628736" y="390" font-size="14" fill="#b1bac4" text-anchor="middle">10</text>
+    <line x1="515.1" y1="364" x2="515.1" y2="370" stroke="#3d444d"/>
+    <text x="515.1070588222781" y="390" font-size="14" fill="#b1bac4" text-anchor="middle">15</text>
+    <line x1="623.4" y1="364" x2="623.4" y2="370" stroke="#3d444d"/>
+    <text x="623.4047058815187" y="390" font-size="14" fill="#b1bac4" text-anchor="middle">30</text>
+    <line x1="731.7" y1="364" x2="731.7" y2="370" stroke="#3d444d"/>
+    <text x="731.7023529407593" y="390" font-size="14" fill="#b1bac4" text-anchor="middle">1 h</text>
+    <line x1="840.0" y1="364" x2="840.0" y2="370" stroke="#3d444d"/>
+    <text x="840.0" y="390" font-size="14" fill="#b1bac4" text-anchor="middle">2 h</text>
+    <text x="840" y="414" font-size="14" fill="#b1bac4" text-anchor="end">time between bursts →</text>
+    <polyline points="92.0,113.3 200.3,113.3 343.5,113.3 451.8,131.7 515.1,143.2 623.4,162.7 731.7,182.3 840.0,201.9" fill="none" stroke="#b1bac4" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="92.0" cy="113.3" r="4.5" fill="#161b22" stroke="#b1bac4" stroke-width="2.5"/>
+    <circle cx="200.3" cy="113.3" r="4.5" fill="#161b22" stroke="#b1bac4" stroke-width="2.5"/>
+    <circle cx="343.5" cy="113.3" r="4.5" fill="#161b22" stroke="#b1bac4" stroke-width="2.5"/>
+    <circle cx="451.8" cy="131.7" r="4.5" fill="#161b22" stroke="#b1bac4" stroke-width="2.5"/>
+    <circle cx="515.1" cy="143.2" r="4.5" fill="#161b22" stroke="#b1bac4" stroke-width="2.5"/>
+    <circle cx="623.4" cy="162.7" r="4.5" fill="#161b22" stroke="#b1bac4" stroke-width="2.5"/>
+    <circle cx="731.7" cy="182.3" r="4.5" fill="#161b22" stroke="#b1bac4" stroke-width="2.5"/>
+    <circle cx="840.0" cy="201.9" r="4.5" fill="#161b22" stroke="#b1bac4" stroke-width="2.5"/>
+    <polyline points="92.0,219.4 200.3,238.9 343.5,264.8 451.8,284.4 515.1,295.8 623.4,315.4 731.7,334.9 840.0,354.5" fill="none" stroke="#818cf8" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="92.0" cy="219.4" r="4.5" fill="#161b22" stroke="#818cf8" stroke-width="2.5"/>
+    <circle cx="200.3" cy="238.9" r="4.5" fill="#161b22" stroke="#818cf8" stroke-width="2.5"/>
+    <circle cx="343.5" cy="264.8" r="4.5" fill="#161b22" stroke="#818cf8" stroke-width="2.5"/>
+    <circle cx="451.8" cy="284.4" r="4.5" fill="#161b22" stroke="#818cf8" stroke-width="2.5"/>
+    <circle cx="515.1" cy="295.8" r="4.5" fill="#161b22" stroke="#818cf8" stroke-width="2.5"/>
+    <circle cx="623.4" cy="315.4" r="4.5" fill="#161b22" stroke="#818cf8" stroke-width="2.5"/>
+    <circle cx="731.7" cy="334.9" r="4.5" fill="#161b22" stroke="#818cf8" stroke-width="2.5"/>
+    <circle cx="840.0" cy="354.5" r="4.5" fill="#161b22" stroke="#818cf8" stroke-width="2.5"/>
+    <text x="104.0" y="137.27338773196755" font-size="14" fill="#e6edf3" font-weight="600">720 h: always on</text>
+    <line x1="623.4" y1="172.7" x2="623.4" y2="305.4" stroke="#818cf8" stroke-dasharray="4 4" marker-end="url(#arrow-accent)"/>
+    <text x="633.4047058815187" y="244.05691509854032" font-size="17" fill="#818cf8" font-weight="700">223× less</text>
+    <text x="613.4047058815187" y="150.74605195248364" font-size="16" fill="#e6edf3" font-weight="650" text-anchor="end">125 h</text>
+    <text x="633.4047058815187" y="339.367778244597" font-size="16" fill="#818cf8" font-weight="650">0.6 h</text>
+  </g>
+</svg>

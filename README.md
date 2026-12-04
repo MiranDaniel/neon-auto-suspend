@@ -94,6 +94,33 @@ and how to check that it works.
 
 Runnable examples for each driver are in [`examples/`](examples).
 
+## Where it pays off
+
+The savings depend on how your traffic is spread out. Taking the measured numbers above,
+this is a month of bursts at a steady interval:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/traffic-dark.svg">
+    <img src="docs/assets/traffic-light.svg" alt="A model from the measured run. With scale-to-zero alone, bursts closer than about five minutes keep the compute on all month (720 hours); at one burst every two hours it is 31 hours. With neon-auto-suspend it ranges from 16.8 hours to 0.14 hours." width="860">
+  </picture>
+</p>
+
+With scale-to-zero alone, bursts closer together than Neon's idle timeout keep the
+compute on all month. neon-auto-suspend turns it off after every burst. The price is a
+cold start on the next query, measured here:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/cold-start-measured-dark.svg">
+    <img src="docs/assets/cold-start-measured-light.svg" alt="Measured on Neon: SELECT 1 took a median of 118 ms on a running compute and 935 ms as the first query after a suspend, 817 ms more." width="860">
+  </picture>
+</p>
+
+So it pays off when a request can take about 0.8 s of extra latency after a quiet gap.
+If yours can't, raise `delayMs` so that short gaps don't suspend; see
+[cold starts](docs/guides/cold-starts.md).
+
 ## Is it right for you?
 
 **A good fit:**
@@ -108,11 +135,52 @@ Runnable examples for each driver are in [`examples/`](examples).
   queries. Keep those on scale-to-zero, or see
   [sharing a compute](docs/guides/sharing-a-compute.md).
 - Steady traffic or tight latency budgets. The first query after each suspend waits for
-  the compute to start, which takes a few hundred milliseconds; see
+  the compute to start, about 0.8 s in the measurement above; see
   [cold starts](docs/guides/cold-starts.md).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/topologies-dark.svg">
+    <img src="docs/assets/topologies-light.svg" alt="Supported: one process per compute, or one compute per branch. Not supported: many instances sharing one compute." width="860">
+  </picture>
+</p>
 
 Scale-to-zero stays on as the safety net: if a suspend fails or the process crashes, the
 compute still turns off on Neon's timer.
+
+## How it works
+
+neon-auto-suspend wraps your database client and counts the calls in flight. When the
+count drops to zero, it asks the Neon API to suspend the compute.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
+    <img src="docs/assets/architecture-light.svg" alt="Inside your app process, your code runs queries against the Neon compute through a tracked client; the tracker sends POST suspend to the Neon API when the last call ends." width="860">
+  </picture>
+</p>
+
+A call that starts before the suspend is sent cancels it. The tracker moves through
+four states, and the optional `shouldSuspend` hook gets the last word:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/lifecycle-dark.svg">
+    <img src="docs/assets/lifecycle-light.svg" alt="Lifecycle: Quiet, Busy, Scheduled, Suspending, with the shouldSuspend check before Suspending." width="860">
+  </picture>
+</p>
+
+A call that starts while the suspend is on the wire waits until the compute has stopped,
+so it never lands on a compute that's shutting down:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/race-dark.svg">
+    <img src="docs/assets/race-light.svg" alt="Query A runs. The tracker sends POST suspend. Query B starts and waits while the tracker polls the suspend operation until it has finished, then B goes ahead and wakes the compute." width="860">
+  </picture>
+</p>
+
+Retries, failure handling and the rest are in [how it works](docs/how-it-works.md).
 
 ## Documentation
 

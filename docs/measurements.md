@@ -57,6 +57,18 @@ Neon reports the compute as stopped. A request waits for it only if it starts wh
 suspend is in flight. See
 [cold starts](guides/cold-starts.md) for choosing `delayMs` when that matters.
 
+A separate run measured the cold start on its own with `npm run latency`, on 2026-12-04 in `aws-us-east-1`.
+It timed `SELECT 1` over HTTP, 10 times on a running compute and 10 times as the first
+query after a suspend:
+
+| | Samples (ms) | Median |
+| --- | --- | --- |
+| Running compute | 417, 117, 113, 117, 118, 121, 121, 133, 110, 116 | 118 ms |
+| First query after a suspend | 950, 909, 1076, 920, 916, 990, 973, 977, 897, 672 | 935 ms |
+
+A suspend added 817 ms to the next query. The first warm sample (417 ms) includes setting
+up the connection.
+
 ## Caveats
 
 - Neon's timestamps have whole-second resolution, so a single run of 1.4 s reads as 1 s or
@@ -76,6 +88,7 @@ cd examples/measure
 npm install
 cp .env.example .env   # DATABASE_URL, NEON_API_KEY, NEON_PROJECT_ID
 npm start              # about 6 minutes; RUNS=10 npm start for more runs
+npm run latency        # about a minute: warm query vs first query after a suspend
 ```
 
 The last line it prints is the result as JSON.
