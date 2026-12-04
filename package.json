@@ -1,6 +1,6 @@
 {
   "name": "neon-auto-suspend",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Suspend a Neon compute the moment your last query finishes, instead of waiting five minutes for scale-to-zero.",
   "keywords": [
     "neon",

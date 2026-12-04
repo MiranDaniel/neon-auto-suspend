@@ -6,15 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Added
+## [1.0.0] - 2026-12-04
 
-- `debug` logs `a call started; suspend postponed until calls end` when a new call starts
-  before the suspend delay is up; the suspend is scheduled again once calls end.
-- `examples/measure` can also measure query latency on a running compute against the first
-  query after a suspend (`npm run latency`).
-- `examples/measure`: measures billed compute time with and without neon-auto-suspend.
-
-## [0.1.0]
+The first release.
 
 ### Added
 
@@ -36,12 +30,14 @@ All notable changes to this project are documented here. The format follows
   `NEON_ENDPOINT_ID`, `DATABASE_URL`), including a custom `env` object for Cloudflare
   Workers.
 - `delayMs`, `enabled`, `timeoutMs`, `retry`, `apiUrl`, `fetch`, `onSuspend`, `onError`
-  and `debug` options.
+  and `debug` options. With `debug` on, the tracker logs each step, including when a new
+  call postpones a scheduled suspend.
 - Exponential-backoff retries for network errors, timeouts, `408`, `423`, `429` (with
   `Retry-After`) and `5xx`.
 - `parseEndpointId()` and `NeonSuspendError`.
 - A `prepare` script, so installing from GitHub builds `dist/`.
-- Runnable examples for each driver in `examples/`.
+- Runnable examples for each driver in `examples/`, and `examples/measure`, which measures
+  billed compute time and cold-start latency on Neon.
 
-[Unreleased]: https://github.com/MiranDaniel/neon-auto-suspend/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/MiranDaniel/neon-auto-suspend/releases/tag/v0.1.0
+[Unreleased]: https://github.com/MiranDaniel/neon-auto-suspend/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/MiranDaniel/neon-auto-suspend/releases/tag/v1.0.0
