@@ -53,7 +53,8 @@ Each suspend means the next query starts the compute again. The bursts above inc
 cold start: about 1 to 2 s for the whole burst. In the
 [terminal recording](assets/terminal-dark.svg) from the same day, the first query after a
 suspend took 1712 ms. The suspend call itself took 1.9 to 2.5 s, because it waits until
-Neon reports the compute as stopped. Your requests don't wait for it. See
+Neon reports the compute as stopped. A request waits for it only if it starts while the
+suspend is in flight. See
 [cold starts](guides/cold-starts.md) for choosing `delayMs` when that matters.
 
 ## Caveats
