@@ -5,7 +5,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../assets/cold-start-dark.svg">
-    <img src="../assets/cold-start-light.svg" alt="The first query after a suspend waits a few hundred milliseconds for the compute to start; a query while the compute is up runs right away. Below, a delayMs scale from 0 ms to Neon's 5-minute default." width="860">
+    <img src="../assets/cold-start-light.svg" alt="The first query after a suspend waits for the compute to start, about 0.8 s in our measurement; a query while the compute is up runs right away. A longer delayMs means fewer cold starts but more idle time: 0 ms for cron jobs, webhooks and scripts, 1 to 3 seconds for web apps with bursty page loads, 10 to 30 seconds for chatty APIs and polling dashboards, and 5 minutes is Neon's default, for comparison." width="860">
   </picture>
 </p>
 

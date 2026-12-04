@@ -33,7 +33,7 @@
     <path d="M520 150 C520 100 360 100 342 148" stroke="#afb8c1" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
     <text x="431" y="100" font-size="14" fill="#59636e" text-anchor="middle">a call starts: timer cancelled</text>
     <path d="M590 150 C590 30 120 30 108 148" stroke="#afb8c1" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#arrow)"/>
-    <text x="349" y="44" font-size="14" fill="#59636e" text-anchor="middle">shouldSuspend says no: nothing is sent</text>
+    <text x="349" y="44" font-size="14" fill="#59636e" text-anchor="middle">cancel(), or shouldSuspend says no: nothing is sent</text>
     <path d="M800 212 C800 330 110 330 106 216" stroke="#4f46e5" stroke-width="1.5" fill="none" marker-end="url(#arrow-accent)"/>
     <text x="440" y="328" font-size="14" fill="#59636e" text-anchor="middle">API answers, or retries run out and onError is called</text>
     <text x="440" y="348" font-size="14" fill="#59636e" text-anchor="middle">calls that start meanwhile wait for it</text>

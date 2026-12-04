@@ -11,7 +11,6 @@
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/neon-auto-suspend"><img alt="npm" src="https://img.shields.io/npm/v/neon-auto-suspend?color=4f46e5"></a>
   <a href="https://github.com/MiranDaniel/neon-auto-suspend/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/MiranDaniel/neon-auto-suspend/ci.yml?branch=main&label=CI"></a>
   <img alt="Node.js 22+" src="https://img.shields.io/badge/node-22%2B-4f46e5">
   <img alt="TypeScript types included" src="https://img.shields.io/badge/types-included-4f46e5">
@@ -33,6 +32,8 @@
     <img src="docs/assets/terminal-light.svg" alt="Terminal output of a real run of examples/neon-http against Neon: the queries run, a suspend is scheduled after the last one, the compute is suspended, and the first query after the suspend wakes it again in 1712 ms." width="860">
   </picture>
 </p>
+
+<p align="center"><sub>A real run of <a href="examples/neon-http">examples/neon-http</a> on Neon. The first query after a suspend varies from run to run; the median over 10 samples was 935 ms (<a href="docs/measurements.md">measurements</a>).</sub></p>
 
 Neon's scale-to-zero suspends an idle compute after five minutes by default, and those
 minutes are billed. neon-auto-suspend counts the database calls your app is running.
