@@ -15,12 +15,13 @@ A suspended compute starts again when a client connects. Neon's docs say
 [activation generally takes a few hundred milliseconds](https://neon.com/docs/introduction/compute-lifecycle),
 and a little longer if the project has been idle for more than 7 days. Measured from a
 client over HTTP, where a new connection also has to be set up, the first query after a
-suspend took 817 ms longer than a query on a running compute:
+suspend took 813 ms longer than a query on a running compute, and 1 to 2 s at times on
+other projects:
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../assets/cold-start-measured-dark.svg">
-    <img src="../assets/cold-start-measured-light.svg" alt="Measured on Neon: SELECT 1 took a median of 118 ms on a running compute and 935 ms as the first query after a suspend, 817 ms more." width="860">
+    <img src="../assets/cold-start-measured-light.svg" alt="Measured on Neon: SELECT 1 took a median of 114 ms on a running compute and 927 ms as the first query after a suspend, 813 ms more." width="860">
   </picture>
 </p>
 

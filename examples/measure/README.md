@@ -21,5 +21,5 @@ compute several times; point it at a database nobody else is using, such as a de
 branch. The last line is the result as JSON.
 
 `npm run latency` measures the other side: how long `SELECT 1` takes on a running
-compute, against the first query after a suspend (10 of each; `SAMPLES=20` for more).
-It takes about a minute.
+compute, against the first query after the compute has been suspended for 30 s (10 of
+each; `SAMPLES=20` and `GAP_MS=60000` to change them). It takes about 7 minutes.

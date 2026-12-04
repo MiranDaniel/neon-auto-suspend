@@ -50,24 +50,30 @@ neon-auto-suspend would suspend and wake the compute many times.
 ## What it costs
 
 Each suspend means the next query starts the compute again. The bursts above include that
-cold start: about 1 to 2 s for the whole burst. In the
-[terminal recording](assets/terminal-dark.svg) from the same day, the first query after a
-suspend took 1712 ms. The suspend call itself took 1.9 to 2.5 s, because it waits until
-Neon reports the compute as stopped. A request waits for it only if it starts while the
-suspend is in flight. See
-[cold starts](guides/cold-starts.md) for choosing `delayMs` when that matters.
+cold start: about 1 to 2 s for the whole burst.
 
-A separate run measured the cold start on its own with `npm run latency`, on 2026-12-04 in `aws-us-east-1`.
-It timed `SELECT 1` over HTTP, 10 times on a running compute and 10 times as the first
-query after a suspend:
+A separate run measured the cold start on its own with `npm run latency`, on 2026-12-04 in
+`aws-us-east-1`. It timed `SELECT 1` over HTTP 10 times on a running compute, then 10 times
+as the query that wakes the compute after it had been suspended for 30 s:
 
 | | Samples (ms) | Median |
 | --- | --- | --- |
-| Running compute | 417, 117, 113, 117, 118, 121, 121, 133, 110, 116 | 118 ms |
-| First query after a suspend | 950, 909, 1076, 920, 916, 990, 973, 977, 897, 672 | 935 ms |
+| Running compute | 368, 116, 117, 113, 113, 118, 111, 111, 114, 112 | 114 ms |
+| First query after a suspend | 959, 976, 911, 897, 907, 1541, 947, 943, 886, 881 | 927 ms |
 
-A suspend added 817 ms to the next query. The first warm sample (417 ms) includes setting
-up the connection.
+A suspend added 813 ms to the next query. The first warm sample (368 ms) includes setting
+up the connection. An earlier run without the 30 s gap gave nearly the same result
+(118 ms and 935 ms), so how long the compute stays suspended barely matters here.
+
+It varies between projects, though. Three recorded runs of `examples/neon-http`, each on a
+fresh project, saw the first query after a suspend take 1107, 1712 and 2292 ms; the
+[terminal recording](assets/terminal-dark.svg) is the last of them. Plan for 1 to 2 s at
+times.
+
+The suspend call itself took 1.3 to 2.5 s across these runs, because it waits until Neon
+reports the compute as stopped. A request waits for it only if it starts while the suspend
+is in flight. See [cold starts](guides/cold-starts.md) for choosing `delayMs` when that
+matters.
 
 ## Caveats
 
@@ -88,7 +94,7 @@ cd examples/measure
 npm install
 cp .env.example .env   # DATABASE_URL, NEON_API_KEY, NEON_PROJECT_ID
 npm start              # about 6 minutes; RUNS=10 npm start for more runs
-npm run latency        # about a minute: warm query vs first query after a suspend
+npm run latency        # about 7 minutes: warm query vs first query after a suspend
 ```
 
 The last line it prints is the result as JSON.

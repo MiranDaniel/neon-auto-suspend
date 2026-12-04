@@ -29,11 +29,11 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/terminal-dark.svg">
-    <img src="docs/assets/terminal-light.svg" alt="Terminal output of a real run of examples/neon-http against Neon: the queries run, a suspend is scheduled after the last one, the compute is suspended, and the first query after the suspend wakes it again in 1712 ms." width="860">
+    <img src="docs/assets/terminal-light.svg" alt="Terminal output of a real run of examples/neon-http against Neon: the queries run, a suspend is scheduled after the last one, the compute is suspended, and the first query after the suspend wakes it again in 2292 ms." width="860">
   </picture>
 </p>
 
-<p align="center"><sub>A real run of <a href="examples/neon-http">examples/neon-http</a> on Neon. The first query after a suspend varies from run to run; the median over 10 samples was 935 ms (<a href="docs/measurements.md">measurements</a>).</sub></p>
+<p align="center"><sub>A real run of <a href="examples/neon-http">examples/neon-http</a> on Neon. The first query after a suspend varies from run to run; the median over 10 samples was 927 ms (<a href="docs/measurements.md">measurements</a>).</sub></p>
 
 Neon's scale-to-zero suspends an idle compute after five minutes by default, and those
 minutes are billed. neon-auto-suspend counts the database calls your app is running.
@@ -114,7 +114,7 @@ cold start on the next query, measured here:
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/cold-start-measured-dark.svg">
-    <img src="docs/assets/cold-start-measured-light.svg" alt="Measured on Neon: SELECT 1 took a median of 118 ms on a running compute and 935 ms as the first query after a suspend, 817 ms more." width="860">
+    <img src="docs/assets/cold-start-measured-light.svg" alt="Measured on Neon: SELECT 1 took a median of 114 ms on a running compute and 927 ms as the first query after a suspend, 813 ms more." width="860">
   </picture>
 </p>
 
