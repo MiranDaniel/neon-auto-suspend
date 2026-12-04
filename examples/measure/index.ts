@@ -37,6 +37,8 @@ async function measure(label: string, run: (woke: () => void) => Promise<number>
   let reading: Promise<Endpoint> | undefined;
   const burstMs = await run(() => {
     reading = getEndpoint();
+    // Awaited after the burst; mark it handled now so an early failure can't crash the run.
+    reading.catch(() => {});
   });
   const during = await reading!;
   const after = await suspendedAfter(before.suspended_at, limitMs);
@@ -51,7 +53,8 @@ async function measure(label: string, run: (woke: () => void) => Promise<number>
 
 function format(seconds: number): string {
   if (seconds < 60) return `${seconds} s`;
-  return `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`;
+  const whole = Math.round(seconds);
+  return `${Math.floor(whole / 60)} min ${whole % 60} s`;
 }
 
 const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
@@ -62,8 +65,12 @@ if (first.suspend_timeout_seconds === -1) {
   process.exit(1);
 }
 
-console.log("Baseline: scale-to-zero alone. This waits for Neon to suspend the compute (about 5 minutes).");
-const baseline = await measure("scale-to-zero", (woke) => burst(neon(databaseUrl), woke), 15 * 60_000);
+// 0 means the plan default, which is 5 minutes. Neon can take a few minutes longer.
+const timeoutSeconds = first.suspend_timeout_seconds > 0 ? first.suspend_timeout_seconds : 300;
+console.log(
+  `Baseline: scale-to-zero alone. This waits for Neon to suspend the compute (idle timeout ${format(timeoutSeconds)}).`,
+);
+const baseline = await measure("scale-to-zero", (woke) => burst(neon(databaseUrl), woke), (timeoutSeconds + 600) * 1000);
 
 console.log(`With neon-auto-suspend, ${runs} run(s):`);
 const tracked: Run[] = [];
@@ -85,7 +92,12 @@ for (let i = 1; i <= runs; i++) {
 
 // Neon reports whole seconds, so a run of 1.4 s shows as 1 s or 2 s; the mean evens that out.
 const average = Math.round(mean(tracked.map((r) => r.upSeconds)) * 10) / 10;
-console.log(`Average with neon-auto-suspend: ${format(average)}, ${Math.round(baseline.upSeconds / average)}x less compute time.`);
+if (average > 0) {
+  console.log(`Average with neon-auto-suspend: ${format(average)}, ${Math.round(baseline.upSeconds / average)}x less compute time.`);
+} else {
+  // Every run started and stopped within the same whole second.
+  console.log(`Average with neon-auto-suspend: under 1 s, more than ${baseline.upSeconds}x less compute time.`);
+}
 console.log(
   "RESULT " +
     JSON.stringify({

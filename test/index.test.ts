@@ -484,15 +484,15 @@ describe("configuration", () => {
     assert.ok(lines.some((l) => /^ep-x suspended \(\d+ ms, 1 attempt\)$/.test(l)));
   });
 
-  test("debug says when a new call cancels a scheduled suspend", async () => {
+  test("debug says when a new call postpones a scheduled suspend", async () => {
     const lines: string[] = [];
     const { db } = setup({ debug: (m) => lines.push(m), delayMs: 50 });
     await db.wrap(() => 1);
     await db.wrap(() => 2);
     await db.settled();
     assert.deepEqual(
-      lines.filter((l) => l.startsWith("suspend scheduled") || l.includes("cancelled")),
-      ["suspend scheduled in 50 ms", "a call started; scheduled suspend cancelled", "suspend scheduled in 50 ms"],
+      lines.filter((l) => l.startsWith("suspend scheduled") || l.includes("postponed") || l.includes("cancelled")),
+      ["suspend scheduled in 50 ms", "a call started; suspend postponed until calls end", "suspend scheduled in 50 ms"],
     );
   });
 

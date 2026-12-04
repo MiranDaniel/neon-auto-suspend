@@ -59,10 +59,13 @@ the waiting call reaches a compute that is fully suspended and wakes it cleanly:
   </picture>
 </p>
 
-The extra wait lasts until the compute has stopped, at most `timeoutMs` (10 s by
-default), and only for a call that lands in exactly that window. If the operation fails,
-the error goes to `onError`; if it takes longer than `timeoutMs`, the tracker stops
-waiting and lets calls through.
+The extra wait lasts until the compute has stopped, and only for a call that lands in
+exactly that window. That's usually a second or two. If the Neon API hangs, the wait is
+bounded by the retries: each of the `retry.attempts` requests can take up to `timeoutMs`,
+with a backoff between them, and polling the operation can take up to `timeoutMs` more.
+With the defaults (3 attempts, 10 s) that's more than 40 s in the worst case. If the
+operation fails, the error goes to `onError`; if polling takes longer than `timeoutMs`,
+the tracker stops waiting and lets calls through.
 
 ## Asking before suspending
 

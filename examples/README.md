@@ -2,7 +2,9 @@
 
 One small runnable app per driver. Each creates a `notes` table if it is missing,
 writes and reads a row, waits for the compute to be suspended, then times the first
-query after the suspend.
+query after the suspend. `measure` is different: it measures billed compute time and
+query latency, takes about 6 minutes, and suspends the compute many times, so run it
+against a database nobody else is using.
 
 | Example | Driver | Guide |
 | --- | --- | --- |

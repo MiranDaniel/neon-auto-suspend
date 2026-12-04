@@ -303,7 +303,7 @@ A typical run, with `delayMs: 2000`:
 ```
 
 Other messages: `waiting for the in-flight suspend` when a call starts while a suspend is
-on the wire, `a call started; scheduled suspend cancelled` when a new call starts
+on the wire, `a call started; suspend postponed until calls end` when a new call starts
 before the delay is up, `scheduled suspend cancelled` after `db.cancel()`, and
 `shouldSuspend returned false; skipping this suspend` when the hook says no.
 

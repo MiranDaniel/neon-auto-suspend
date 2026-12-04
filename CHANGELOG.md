@@ -8,8 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- `debug` logs `a call started; scheduled suspend cancelled` when a new call starts before
-  the suspend delay is up, so the log explains why no suspend followed.
+- `debug` logs `a call started; suspend postponed until calls end` when a new call starts
+  before the suspend delay is up; the suspend is scheduled again once calls end.
+- `examples/measure` can also measure query latency on a running compute against the first
+  query after a suspend (`npm run latency`).
 - `examples/measure`: measures billed compute time with and without neon-auto-suspend.
 
 ## [0.1.0]

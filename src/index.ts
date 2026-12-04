@@ -412,7 +412,7 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
     running++;
     if (timer) {
       clearTimer();
-      log?.("a call started; scheduled suspend cancelled");
+      log?.("a call started; suspend postponed until calls end");
     }
     let released = false;
     const release = () => {
