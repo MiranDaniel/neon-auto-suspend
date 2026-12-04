@@ -2,8 +2,16 @@
 
 [Docs](README.md) › How it works
 
-neon-auto-suspend is a reference counter with a timer and a single HTTP call. There's no
-polling, no background loop and no connection to your database.
+neon-auto-suspend is a reference counter with a timer and a call to the Neon API. There's
+no background loop and no connection to your database; the only polling is of the suspend
+operation, until Neon reports it finished.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/timeline-dark.svg">
+    <img src="assets/timeline-light.svg" alt="The same three queries. With Neon's default scale-to-zero, the compute stays idle and billed for five minutes before it turns off. With neon-auto-suspend, it turns off right after the last query." width="860">
+  </picture>
+</p>
 
 <p align="center">
   <picture>

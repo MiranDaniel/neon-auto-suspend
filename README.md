@@ -29,8 +29,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/timeline-dark.svg">
-    <img src="docs/assets/timeline-light.svg" alt="The same three queries. With Neon's default scale-to-zero, the compute stays idle and billed for five minutes before it turns off. With neon-auto-suspend, it turns off right after the last query." width="860">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/terminal-dark.svg">
+    <img src="docs/assets/terminal-light.svg" alt="Terminal output of a real run of examples/neon-http against Neon: the queries run, a suspend is scheduled after the last one, the compute is suspended, and the first query after the suspend wakes it again in 1712 ms." width="860">
   </picture>
 </p>
 
@@ -38,6 +38,18 @@ Neon's scale-to-zero suspends an idle compute after five minutes by default, and
 minutes are billed. neon-auto-suspend counts the database calls your app is running.
 When the last one ends, it asks the Neon API to suspend the compute right away. The next
 query wakes it up again, as usual.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/savings-dark.svg">
+    <img src="docs/assets/savings-light.svg" alt="Compute time billed for one burst of queries, measured on Neon: 5 min 12 s with scale-to-zero alone, 1.4 s with neon-auto-suspend, 223 times less. Projected over a burst every 30 minutes for 30 days: 125 hours against 0.6 hours." width="860">
+  </picture>
+</p>
+
+<p align="center"><sub>Measured on Neon on 2026-12-04 with <a href="examples/measure">examples/measure</a>. The method, the raw numbers and what a suspend costs the next query are in <a href="docs/measurements.md">measurements</a>.</sub></p>
+
+**Why it holds up:** zero runtime dependencies, tested on Node 22, 24 and 26, typed, and it fails open:
+a suspend that fails is retried and reported, and never fails your request.
 
 ## Install
 
@@ -115,6 +127,7 @@ compute still turns off on Neon's timer.
 | [Configuration](docs/reference/configuration.md) | Every option and environment variable. |
 | [API](docs/reference/api.md) | The tracker, driver helpers, errors and types. |
 | [How it works](docs/how-it-works.md) | The state machine, the race it guards against, retries. |
+| [Measurements](docs/measurements.md) | How the savings chart was measured, and how to rerun it. |
 
 ## Contributing
 

@@ -28,3 +28,4 @@
 ## Internals
 
 - [How it works](how-it-works.md): the state machine, the race it guards against, retries.
+- [Measurements](measurements.md): how the savings chart was measured, and how to rerun it.
