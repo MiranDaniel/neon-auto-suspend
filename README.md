@@ -118,7 +118,8 @@ cold start on the next query, measured here:
   </picture>
 </p>
 
-So it pays off when a request can take about 0.8 s of extra latency after a quiet gap.
+So it pays off when a request can take about a second of extra latency after a quiet gap
+(0.8 s in the measurement above, up to 2 s at times).
 If yours can't, raise `delayMs` so that short gaps don't suspend; see
 [cold starts](docs/guides/cold-starts.md).
 
@@ -136,7 +137,7 @@ If yours can't, raise `delayMs` so that short gaps don't suspend; see
   queries. Keep those on scale-to-zero, or see
   [sharing a compute](docs/guides/sharing-a-compute.md).
 - Steady traffic or tight latency budgets. The first query after each suspend waits for
-  the compute to start, about 0.8 s in the measurement above; see
+  the compute to start: about a second, up to 2 s at times; see
   [cold starts](docs/guides/cold-starts.md).
 
 <p align="center">
