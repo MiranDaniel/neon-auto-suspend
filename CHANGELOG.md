@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `debug` logs `a call started; scheduled suspend cancelled` when a new call starts before
+  the suspend delay is up, so the log explains why no suspend followed.
+- `examples/measure`: measures billed compute time with and without neon-auto-suspend.
+
 ## [0.1.0]
 
 ### Added
