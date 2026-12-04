@@ -2,8 +2,16 @@
 
 [Docs](README.md) › How it works
 
-neon-auto-suspend is a reference counter with a timer and a single HTTP call. There's no
-polling, no background loop and no connection to your database.
+neon-auto-suspend is a reference counter with a timer and a call to the Neon API. There's
+no background loop and no connection to your database; the only polling is of the suspend
+operation, until Neon reports it finished.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/timeline-dark.svg">
+    <img src="assets/timeline-light.svg" alt="The same three queries. With Neon's default scale-to-zero, the compute stays idle and billed for five minutes before it turns off. With neon-auto-suspend, it turns off right after the last query." width="860">
+  </picture>
+</p>
 
 <p align="center">
   <picture>
@@ -20,19 +28,6 @@ polling, no background loop and no connection to your database.
     <img src="assets/lifecycle-light.svg" alt="Lifecycle: Quiet, Busy, Scheduled, Suspending, with the shouldSuspend check before Suspending." width="860">
   </picture>
 </p>
-
-```mermaid
-stateDiagram-v2
-    direction LR
-    [*] --> Quiet
-    Quiet --> Busy: wrap() / begin()
-    Busy --> Busy: more calls start or end
-    Busy --> Scheduled: last call ends
-    Scheduled --> Busy: a call starts (timer cancelled)
-    Scheduled --> Quiet: cancel(), or shouldSuspend says no
-    Scheduled --> Suspending: delayMs elapses
-    Suspending --> Quiet: API answers, or retries run out (onError)
-```
 
 1. **Quiet.** Nothing is tracked. The compute is suspended, about to be, or was left up
    because `cancel()` or `shouldSuspend` skipped the suspend.
@@ -57,33 +52,20 @@ The suspend endpoint answers before the compute has stopped, with the operation 
 started. The tracker polls that operation (`GET …/operations/{id}`) until it finishes, so
 the waiting call reaches a compute that is fully suspended and wakes it cleanly:
 
-```mermaid
-sequenceDiagram
-    participant App
-    participant Lib as neon-auto-suspend
-    participant API as Neon API
-    participant PG as Compute
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/race-dark.svg">
+    <img src="assets/race-light.svg" alt="Query A runs. The tracker sends POST suspend. Query B starts and waits while the tracker polls the suspend operation until it has finished, then B goes ahead and wakes the compute." width="860">
+  </picture>
+</p>
 
-    App->>Lib: wrap(query A)
-    Lib->>PG: query A
-    PG-->>Lib: rows
-    Lib-->>App: rows
-    Note over Lib: last call ended → timer
-    Lib->>API: POST …/suspend
-    App->>Lib: wrap(query B)
-    Note over Lib: suspend in flight → B waits
-    API-->>Lib: 200 OK, operation running
-    Lib->>API: GET …/operations/{id}
-    API-->>Lib: finished
-    Lib->>PG: query B (wakes the compute)
-    PG-->>Lib: rows
-    Lib-->>App: rows
-```
-
-The extra wait lasts until the compute has stopped, at most `timeoutMs` (10 s by
-default), and only for a call that lands in exactly that window. If the operation fails,
-the error goes to `onError`; if it takes longer than `timeoutMs`, the tracker stops
-waiting and lets calls through.
+The extra wait lasts until the compute has stopped, and only for a call that lands in
+exactly that window. That's usually a second or two. If the Neon API hangs, the wait is
+bounded by the retries: each of the `retry.attempts` requests can take up to `timeoutMs`,
+with a backoff between them, and polling the operation can take up to `timeoutMs` more.
+With the defaults (3 attempts, 10 s) that's more than 40 s in the worst case. If the
+operation fails, the error goes to `onError`; if polling takes longer than `timeoutMs`,
+the tracker stops waiting and lets calls through.
 
 ## Asking before suspending
 

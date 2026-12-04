@@ -2,7 +2,9 @@
 
 One small runnable app per driver. Each creates a `notes` table if it is missing,
 writes and reads a row, waits for the compute to be suspended, then times the first
-query after the suspend.
+query after the suspend. `measure` is different: it measures billed compute time and
+query latency, takes about 6 minutes, and suspends the compute many times, so run it
+against a database nobody else is using.
 
 | Example | Driver | Guide |
 | --- | --- | --- |
@@ -10,6 +12,7 @@ query after the suspend.
 | [drizzle](drizzle) | Drizzle with `neon-http` | [Drizzle](../docs/integrations/drizzle.md) |
 | [node-postgres](node-postgres) | `pg.Pool`, with a transaction on a checked-out client | [node-postgres](../docs/integrations/node-postgres.md) |
 | [prisma](prisma) | Prisma 7 with `@prisma/adapter-neon`, with an interactive transaction | [Prisma](../docs/integrations/prisma.md) |
+| [measure](measure) | `@neondatabase/serverless`; measures billed compute time with and without | [Measurements](../docs/measurements.md) |
 
 ## Running one
 

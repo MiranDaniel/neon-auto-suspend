@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 328" width="880" height="328" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 928 376" width="928" height="376" role="img" aria-labelledby="title desc">
   <title id="title">Cold starts and choosing delayMs</title>
-  <desc id="desc">The first query after a suspend waits a few hundred milliseconds for the compute to start; a query while the compute is up runs right away. A longer delayMs means fewer cold starts but more idle time: 0 ms for cron jobs, webhooks and scripts, 1 to 3 seconds for web apps with bursty page loads, 10 to 30 seconds for chatty APIs and polling dashboards, and 5 minutes is Neon's default, for comparison.</desc>
+  <desc id="desc">The first query after a suspend waits for the compute to start, about 0.8 s in our measurement; a query while the compute is up runs right away. A longer delayMs means fewer cold starts but more idle time: 0 ms for cron jobs, webhooks and scripts, 1 to 3 seconds for web apps with bursty page loads, 10 to 30 seconds for chatty APIs and polling dashboards, and 5 minutes is Neon's default, for comparison.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0 0 L10 5 L0 10 z" fill="#afb8c1"/>
@@ -9,36 +9,37 @@
       <path d="M0 0 L10 5 L0 10 z" fill="#4f46e5"/>
     </marker>
   </defs>
-  <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
-    <text x="8" y="40" font-size="13" fill="#1f2328" font-weight="600">first query after a suspend</text>
-    <rect x="250" y="22" width="330" height="28" rx="4" fill="#eaeef2"/>
-    <text x="415" y="41" font-size="11" fill="#656d76" text-anchor="middle">compute starts · a few hundred ms</text>
-    <rect x="586" y="22" width="80" height="28" rx="4" fill="#4f46e5"/>
-    <text x="626" y="41" font-size="11" fill="#ffffff" font-weight="600" text-anchor="middle">query</text>
-    <text x="8" y="94" font-size="13" fill="#1f2328" font-weight="600">query while the compute is up</text>
-    <rect x="250" y="76" width="80" height="28" rx="4" fill="#4f46e5"/>
-    <text x="290" y="95" font-size="11" fill="#ffffff" font-weight="600" text-anchor="middle">query</text>
+  <rect x="0.5" y="0.5" width="927" height="375" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+  <g transform="translate(24 24)" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+    <text x="8" y="40" font-size="17" fill="#1f2328" font-weight="600">first query after a suspend</text>
+    <rect x="290" y="22" width="330" height="28" rx="4" fill="#eaeef2"/>
+    <text x="455" y="41" font-size="14" fill="#59636e" text-anchor="middle">compute starts · about 0.8 s, measured</text>
+    <rect x="626" y="22" width="80" height="28" rx="4" fill="#4f46e5"/>
+    <text x="666" y="41" font-size="14" fill="#ffffff" font-weight="600" text-anchor="middle">query</text>
+    <text x="8" y="94" font-size="17" fill="#1f2328" font-weight="600">query while the compute is up</text>
+    <rect x="290" y="76" width="80" height="28" rx="4" fill="#4f46e5"/>
+    <text x="330" y="95" font-size="14" fill="#ffffff" font-weight="600" text-anchor="middle">query</text>
     <line x1="8" y1="134" x2="872" y2="134" stroke="#d0d7de"/>
-    <text x="8" y="172" font-size="13" fill="#1f2328" font-weight="600">Choosing delayMs</text>
-    <text x="8" y="196" font-size="11" fill="#656d76">← more suspends, more cold starts</text>
-    <text x="872" y="196" font-size="11" fill="#656d76" text-anchor="end">fewer cold starts, more idle time →</text>
+    <text x="8" y="172" font-size="17" fill="#1f2328" font-weight="600">Choosing delayMs</text>
+    <text x="8" y="196" font-size="14" fill="#59636e">← more suspends, more cold starts</text>
+    <text x="872" y="196" font-size="14" fill="#59636e" text-anchor="end">fewer cold starts, more idle time →</text>
     <line x1="40" y1="222" x2="840" y2="222" stroke="#afb8c1" stroke-width="2"/>
     <circle cx="40" cy="222" r="6" fill="#4f46e5"/>
-    <text x="40" y="252" font-size="13" fill="#1f2328" font-weight="600" text-anchor="start">0 ms</text>
-    <text x="40" y="270" font-size="11" fill="#656d76" text-anchor="start">cron jobs, webhooks,</text>
-    <text x="40" y="285" font-size="11" fill="#656d76" text-anchor="start">scripts</text>
+    <text x="40" y="252" font-size="17" fill="#1f2328" font-weight="600" text-anchor="start">0 ms</text>
+    <text x="40" y="270" font-size="14" fill="#59636e" text-anchor="start">cron jobs, webhooks,</text>
+    <text x="40" y="285" font-size="14" fill="#59636e" text-anchor="start">scripts</text>
     <circle cx="300" cy="222" r="6" fill="#4f46e5"/>
-    <text x="300" y="252" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">1–3 s</text>
-    <text x="300" y="270" font-size="11" fill="#656d76" text-anchor="middle">web apps with</text>
-    <text x="300" y="285" font-size="11" fill="#656d76" text-anchor="middle">bursty page loads</text>
+    <text x="300" y="252" font-size="17" fill="#1f2328" font-weight="600" text-anchor="middle">1–3 s</text>
+    <text x="300" y="270" font-size="14" fill="#59636e" text-anchor="middle">web apps with</text>
+    <text x="300" y="285" font-size="14" fill="#59636e" text-anchor="middle">bursty page loads</text>
     <circle cx="580" cy="222" r="6" fill="#4f46e5"/>
-    <text x="580" y="252" font-size="13" fill="#1f2328" font-weight="600" text-anchor="middle">10–30 s</text>
-    <text x="580" y="270" font-size="11" fill="#656d76" text-anchor="middle">chatty APIs,</text>
-    <text x="580" y="285" font-size="11" fill="#656d76" text-anchor="middle">dashboards that poll</text>
+    <text x="580" y="252" font-size="17" fill="#1f2328" font-weight="600" text-anchor="middle">10–30 s</text>
+    <text x="580" y="270" font-size="14" fill="#59636e" text-anchor="middle">chatty APIs,</text>
+    <text x="580" y="285" font-size="14" fill="#59636e" text-anchor="middle">dashboards that poll</text>
     <circle cx="840" cy="222" r="6" fill="#afb8c1"/>
-    <text x="840" y="252" font-size="13" fill="#1f2328" font-weight="600" text-anchor="end">5 min</text>
-    <text x="840" y="270" font-size="11" fill="#656d76" text-anchor="end">Neon's default,</text>
-    <text x="840" y="285" font-size="11" fill="#656d76" text-anchor="end">for comparison</text>
-    <text x="8" y="318" font-size="11" fill="#656d76">Not to scale. Starting points: set delayMs close to the usual gap between requests in a burst.</text>
+    <text x="840" y="252" font-size="17" fill="#1f2328" font-weight="600" text-anchor="end">5 min</text>
+    <text x="840" y="270" font-size="14" fill="#59636e" text-anchor="end">Neon's default,</text>
+    <text x="840" y="285" font-size="14" fill="#59636e" text-anchor="end">for comparison</text>
+    <text x="8" y="318" font-size="14" fill="#59636e">Not to scale. Starting points: set delayMs close to the usual gap between requests in a burst.</text>
   </g>
 </svg>

@@ -410,7 +410,10 @@ export function autoSuspend(options: AutoSuspendOptions = {}): AutoSuspend {
   async function begin(): Promise<() => void> {
     if (!enabled) return () => {};
     running++;
-    clearTimer();
+    if (timer) {
+      clearTimer();
+      log?.("a call started; suspend postponed until calls end");
+    }
     let released = false;
     const release = () => {
       if (released) return;

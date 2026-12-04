@@ -5,7 +5,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../assets/cold-start-dark.svg">
-    <img src="../assets/cold-start-light.svg" alt="The first query after a suspend waits a few hundred milliseconds for the compute to start; a query while the compute is up runs right away. Below, a delayMs scale from 0 ms to Neon's 5-minute default." width="860">
+    <img src="../assets/cold-start-light.svg" alt="The first query after a suspend waits for the compute to start, about 0.8 s in our measurement; a query while the compute is up runs right away. A longer delayMs means fewer cold starts but more idle time: 0 ms for cron jobs, webhooks and scripts, 1 to 3 seconds for web apps with bursty page loads, 10 to 30 seconds for chatty APIs and polling dashboards, and 5 minutes is Neon's default, for comparison." width="860">
   </picture>
 </p>
 
@@ -13,7 +13,17 @@
 
 A suspended compute starts again when a client connects. Neon's docs say
 [activation generally takes a few hundred milliseconds](https://neon.com/docs/introduction/compute-lifecycle),
-and a little longer if the project has been idle for more than 7 days.
+and a little longer if the project has been idle for more than 7 days. Measured from a
+client over HTTP, where a new connection also has to be set up, the first query after a
+suspend took 813 ms longer than a query on a running compute, and 1 to 2 s at times on
+other projects:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/cold-start-measured-dark.svg">
+    <img src="../assets/cold-start-measured-light.svg" alt="Measured on Neon: SELECT 1 took a median of 114 ms on a running compute and 927 ms as the first query after a suspend, 813 ms more." width="860">
+  </picture>
+</p>
 
 With neon-auto-suspend, **the first query after each quiet gap pays that activation
 once**. Queries that arrive while the compute is still up don't. The trade is idle
