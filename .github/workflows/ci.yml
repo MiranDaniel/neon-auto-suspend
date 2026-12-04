@@ -42,7 +42,7 @@ jobs:
         env:
           DATABASE_URL: postgresql://user:password@localhost:5432/db # read by prisma generate, never connected to
         run: |
-          for example in neon-http drizzle node-postgres prisma; do
+          for example in neon-http drizzle node-postgres prisma measure; do
             echo "::group::$example"
             (cd "examples/$example" && npm ci --no-audit --no-fund && npm run check)
             echo "::endgroup::"

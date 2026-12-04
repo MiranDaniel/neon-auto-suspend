@@ -10,6 +10,7 @@ query after the suspend.
 | [drizzle](drizzle) | Drizzle with `neon-http` | [Drizzle](../docs/integrations/drizzle.md) |
 | [node-postgres](node-postgres) | `pg.Pool`, with a transaction on a checked-out client | [node-postgres](../docs/integrations/node-postgres.md) |
 | [prisma](prisma) | Prisma 7 with `@prisma/adapter-neon`, with an interactive transaction | [Prisma](../docs/integrations/prisma.md) |
+| [measure](measure) | `@neondatabase/serverless`; measures billed compute time with and without | [Measurements](../docs/measurements.md) |
 
 ## Running one
 
